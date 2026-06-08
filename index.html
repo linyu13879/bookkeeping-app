@@ -1,0 +1,2467 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<!-- PWA Meta -->
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="记账本" />
+<meta name="application-name" content="记账本" />
+<meta name="theme-color" content="#4f46e5" />
+<meta name="msapplication-TileColor" content="#4f46e5" />
+<meta name="msapplication-navbutton-color" content="#4f46e5" />
+<link rel="manifest" href="manifest.json" />
+<link rel="apple-touch-icon" href="icons/icon-512.jpg" />
+<link rel="icon" type="image/jpeg" href="icons/icon-512.jpg" />
+<title>记账本</title>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        primary: { DEFAULT: '#4f46e5', 50: '#eef2ff', 100: '#e0e7ff', 600: '#4f46e5', 700: '#4338ca' },
+      }
+    }
+  }
+}
+</script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+:root {
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+}
+* { -webkit-tap-highlight-color: transparent; box-sizing: border-box; }
+html, body { overscroll-behavior: none; -webkit-overflow-scrolling: touch; }
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif; padding-top: var(--sat); }
+/* No scroll bounce on iOS */
+html { height: 100%; overflow: hidden; }
+body { height: 100%; overflow: auto; }
+input[type="number"]::-webkit-inner-spin-button,
+input[type="number"]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type="number"] { -moz-appearance: textfield; }
+.slide-up { animation: slideUp 0.3s cubic-bezier(0.32, 0.72, 0, 1); }
+@keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.fade-in { animation: fadeIn 0.2s ease-out; }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+/* iOS-style safe area padding */
+.safe-bottom { padding-bottom: calc(var(--sab) + 0px); }
+.safe-top { padding-top: var(--sat); }
+/* Smooth page transitions */
+.tab-enter { animation: tabFade 0.2s ease-out; }
+@keyframes tabFade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+/* Ripple effect for buttons */
+.ripple { position: relative; overflow: hidden; }
+.ripple::after { content: ''; position: absolute; inset: 0; background: radial-gradient(circle, rgba(255,255,255,0.3) 10%, transparent 10%); transform: scale(10); opacity: 0; transition: transform 0.5s, opacity 0.5s; }
+.ripple:active::after { transform: scale(0); opacity: 1; transition: 0s; }
+/* Haptic-like press feedback */
+.press-scale { transition: transform 0.1s; }
+.press-scale:active { transform: scale(0.97); }
+/* iOS-like modal backdrop */
+.modal-backdrop { background: rgba(0,0,0,0.4); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+/* Smooth scroll for lists */
+.scroll-smooth { -webkit-overflow-scrolling: touch; scroll-behavior: smooth; }
+/* Prevent text selection on UI elements */
+.no-select { -webkit-user-select: none; user-select: none; }
+/* Splash screen */
+.splash-screen { position: fixed; inset: 0; z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%); transition: opacity 0.4s ease; }
+.splash-screen.hide { opacity: 0; pointer-events: none; }
+.splash-icon { width: 80px; height: 80px; border-radius: 20px; background: white; display: flex; align-items: center; justify-content: center; font-size: 40px; box-shadow: 0 8px 32px rgba(0,0,0,0.15); }
+.splash-title { color: white; font-size: 20px; font-weight: 600; margin-top: 16px; }
+.splash-sub { color: rgba(255,255,255,0.7); font-size: 13px; margin-top: 6px; }
+/* Install banner */
+.install-banner { animation: slideDown 0.4s cubic-bezier(0.32, 0.72, 0, 1); }
+@keyframes slideDown { from { transform: translateY(-100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+</style>
+</head>
+<body>
+<!-- Splash Screen -->
+<div id="splash" class="splash-screen">
+  <div class="splash-icon">💰</div>
+  <div class="splash-title">记账本</div>
+  <div class="splash-sub">智能记账，轻松生活</div>
+</div>
+
+<!-- Install Banner (shown when PWA installable) -->
+<div id="install-banner" style="display:none" class="install-banner fixed top-0 left-0 right-0 z-50 bg-indigo-600 text-white px-4 py-3 flex items-center justify-between no-select">
+  <div class="flex items-center gap-2">
+    <span class="text-xl">📲</span>
+    <div>
+      <div class="font-medium text-sm">安装记账本到桌面</div>
+      <div class="text-xs text-indigo-200">离线可用，像APP一样运行</div>
+    </div>
+  </div>
+  <div class="flex gap-2">
+    <button id="install-dismiss" class="text-xs text-indigo-200 px-2 py-1">稍后</button>
+    <button id="install-btn" class="text-xs bg-white text-indigo-600 font-medium px-3 py-1 rounded-full">安装</button>
+  </div>
+</div>
+
+<div id="root"></div>
+
+<!-- Service Worker Registration -->
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').then((reg) => {
+      console.log('[PWA] SW registered:', reg.scope);
+      // Check for updates
+      reg.addEventListener('updatefound', () => {
+        const newWorker = reg.installing;
+        newWorker.addEventListener('statechange', () => {
+          if (newWorker.state === 'activated') {
+            // New version available - could notify user
+            console.log('[PWA] New version activated');
+          }
+        });
+      });
+    }).catch((err) => console.log('[PWA] SW registration failed:', err));
+  });
+}
+
+// PWA Install Prompt
+let deferredPrompt = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  deferredPrompt = e;
+  const banner = document.getElementById('install-banner');
+  if (banner && !localStorage.getItem('install_dismissed')) {
+    banner.style.display = 'flex';
+  }
+  const btn = document.getElementById('install-btn');
+  if (btn) {
+    btn.addEventListener('click', async () => {
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        const { outcome } = await deferredPrompt.userChoice;
+        console.log('[PWA] Install outcome:', outcome);
+        deferredPrompt = null;
+        banner.style.display = 'none';
+      }
+    });
+  }
+  const dismissBtn = document.getElementById('install-dismiss');
+  if (dismissBtn) {
+    dismissBtn.addEventListener('click', () => {
+      banner.style.display = 'none';
+      localStorage.setItem('install_dismissed', '1');
+    });
+  }
+});
+
+// Dismiss splash after app mounts
+window.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => {
+    const splash = document.getElementById('splash');
+    if (splash) {
+      splash.classList.add('hide');
+      setTimeout(() => splash.remove(), 500);
+    }
+  }, 600);
+});
+</script>
+<script type="text/babel">
+const { useState, useEffect, useMemo, useCallback, useRef } = React;
+
+// ============ UTILS ============
+function generateId() {
+  return Date.now().toString(36) + Math.random().toString(36).substr(2, 9);
+}
+
+function formatMoney(n) {
+  return Math.abs(n).toLocaleString('zh-CN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+function formatDate(dateStr) {
+  const d = new Date(dateStr + 'T00:00:00');
+  return `${d.getMonth() + 1}月${d.getDate()}日`;
+}
+
+function getToday() {
+  return new Date().toISOString().split('T')[0];
+}
+
+function getCurrentMonth() {
+  const n = new Date();
+  return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}`;
+}
+
+function getMonthRange(month) {
+  const [y, m] = month.split('-').map(Number);
+  const start = `${y}-${String(m).padStart(2, '0')}-01`;
+  const lastDay = new Date(y, m, 0).getDate();
+  const end = `${y}-${String(m).padStart(2, '0')}-${lastDay}`;
+  return { start, end };
+}
+
+function cn(...args) {
+  return args.filter(Boolean).join(' ');
+}
+
+// ============ VOICE PARSER ============
+const VOICE_CAT_MAP = {
+  '午餐': '餐饮', '早饭': '餐饮', '早餐': '餐饮', '晚饭': '餐饮', '晚餐': '餐饮', '中餐': '餐饮',
+  '吃饭': '餐饮', '外卖': '餐饮', '聚餐': '餐饮', '夜宵': '餐饮', '零食': '餐饮', '喝奶茶': '餐饮',
+  '喝咖啡': '餐饮', '咖啡': '餐饮', '奶茶': '餐饮', '水果': '餐饮', '买菜': '餐饮', '超市': '购物',
+  '打车': '交通', '地铁': '交通', '公交': '交通', '加油': '交通', '停车': '交通', '高铁': '交通',
+  '火车': '交通', '机票': '交通', '飞机': '交通', '出租': '交通', '共享单车': '交通', '骑车': '交通',
+  '网购': '购物', '淘宝': '购物', '京东': '购物', '买东西': '购物', '日用品': '购物', '买书': '教育',
+  '房租': '住房', '水电': '住房', '物业': '住房', '水费': '住房', '电费': '住房', '燃气': '住房',
+  '网费': '通讯', '话费': '通讯', '充值': '通讯', '流量': '通讯',
+  '电影': '娱乐', '游戏': '娱乐', '唱歌': '娱乐', 'KTV': '娱乐', '旅游': '娱乐', '门票': '娱乐',
+  '看病': '医疗', '药': '医疗', '体检': '医疗', '挂号': '医疗',
+  '培训': '教育', '课程': '教育', '学费': '教育',
+  '衣服': '服饰', '鞋': '服饰', '包': '服饰', '化妆': '服饰',
+  '红包': '社交', '份子钱': '社交', '请客': '社交', '生日': '社交', '随礼': '社交',
+  '猫粮': '宠物', '狗粮': '宠物', '宠物': '宠物',
+  '工资': '工资', '到账': '工资', '发工资': '工资', '薪水': '工资',
+  '奖金': '奖金', '年终奖': '奖金', '提成': '奖金',
+  '理财': '投资', '利息': '投资', '分红': '投资', '股票': '投资', '基金': '投资',
+  '兼职': '兼职', '外快': '兼职',
+  '退款': '退款', '退货': '退款',
+};
+
+const INCOME_KEYWORDS = ['工资', '到账', '发工资', '薪水', '奖金', '年终奖', '提成', '理财', '利息', '分红', '股票', '基金', '兼职', '外快', '红包', '退款', '退货', '收入', '收到'];
+
+function parseVoiceText(text) {
+  if (!text) return null;
+  let cleaned = text.replace(/[，。！？、,.!?\s]+/g, ' ').trim();
+  
+  // Extract amount - support patterns: 35块/35元/35块钱/三十五/35/35.5
+  let amount = null;
+  // Try digit patterns first
+  const digitMatch = cleaned.match(/(\d+\.?\d*)\s*(元|块|块钱|圆)?/);
+  if (digitMatch) {
+    amount = parseFloat(digitMatch[1]);
+    cleaned = cleaned.replace(digitMatch[0], ' ').trim();
+  }
+  // Try Chinese number patterns
+  if (!amount) {
+    const cnNums = {'零':0,'一':1,'二':2,'两':2,'三':3,'四':4,'五':5,'六':6,'七':7,'八':8,'九':9,'十':10,'百':100,'千':1000,'万':10000};
+    const cnMatch = cleaned.match(/([零一二两三四五六七八九十百千万]+)\s*(元|块|块钱|圆)?/);
+    if (cnMatch) {
+      let num = 0, current = 0;
+      for (const ch of cnMatch[1]) {
+        if (cnNums[ch] !== undefined) {
+          const v = cnNums[ch];
+          if (v >= 10) { current = current === 0 ? v : current * v; if (v >= 10000) { num = (num + current) * v; current = 0; } else if (v >= 1000) { num += current; current = 0; } }
+          else { current = v; }
+        }
+      }
+      amount = num + current;
+      if (amount > 0) cleaned = cleaned.replace(cnMatch[0], ' ').trim();
+    }
+  }
+
+  // Determine type
+  let type = 'expense';
+  const isIncome = INCOME_KEYWORDS.some(kw => text.includes(kw));
+  if (isIncome) type = 'income';
+
+  // Find category
+  let category = null;
+  for (const [kw, cat] of Object.entries(VOICE_CAT_MAP)) {
+    if (text.includes(kw)) { category = cat; break; }
+  }
+
+  // Remaining text as note
+  const note = cleaned.replace(/\s+/g, ' ').trim();
+
+  return { amount, type, category, note: note || '' };
+}
+
+// ============ VOICE INPUT BUTTON ============
+function VoiceInputButton({ onResult, cats }) {
+  const [listening, setListening] = useState(false);
+  const [interim, setInterim] = useState('');
+  const [error, setError] = useState('');
+  const [parsed, setParsed] = useState(null);
+  const recognitionRef = useRef(null);
+
+  const catMap = useMemo(() => {
+    const m = {};
+    cats.forEach(c => { if (!m[c.name]) m[c.name] = c; });
+    return m;
+  }, [cats]);
+
+  function startListening() {
+    setError('');
+    setInterim('');
+    setParsed(null);
+
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      setError('当前浏览器不支持语音识别，请使用Chrome');
+      return;
+    }
+
+    const recog = new SpeechRecognition();
+    recog.lang = 'zh-CN';
+    recog.continuous = false;
+    recog.interimResults = true;
+    recog.maxAlternatives = 1;
+    recognitionRef.current = recog;
+
+    recog.onstart = () => setListening(true);
+    recog.onend = () => setListening(false);
+    recog.onerror = (e) => {
+      setListening(false);
+      if (e.error === 'not-allowed') setError('请允许麦克风权限');
+      else if (e.error === 'no-speech') setError('未检测到语音，请再试');
+      else setError('语音识别出错：' + e.error);
+    };
+
+    recog.onresult = (e) => {
+      let finalText = '', interimText = '';
+      for (let i = e.resultIndex; i < e.results.length; i++) {
+        if (e.results[i].isFinal) finalText += e.results[i][0].transcript;
+        else interimText += e.results[i][0].transcript;
+      }
+      setInterim(interimText || finalText);
+      if (finalText) {
+        const result = parseVoiceText(finalText);
+        if (result) {
+          // Find matching category ID
+          let categoryId = '';
+          if (result.category && catMap[result.category]) {
+            categoryId = catMap[result.category].id;
+          }
+          setParsed({ ...result, categoryId });
+          onResult({ type: result.type, amount: result.amount?.toString() || '', categoryId, note: result.note });
+        }
+      }
+    };
+
+    recog.start();
+  }
+
+  function stopListening() {
+    if (recognitionRef.current) {
+      recognitionRef.current.stop();
+    }
+  }
+
+  return (
+    <div>
+      <button
+        onClick={listening ? stopListening : startListening}
+        className={cn(
+          'w-10 h-10 rounded-full flex items-center justify-center transition-all text-lg',
+          listening
+            ? 'bg-red-500 text-white shadow-lg shadow-red-300 animate-pulse'
+            : 'bg-primary/10 text-primary hover:bg-primary/20'
+        )}
+        title={listening ? '停止录音' : '语音记账'}
+      >
+        {listening ? '⏹' : '🎤'}
+      </button>
+      {(listening || interim || parsed || error) && (
+        <div className="mt-2 text-xs space-y-1">
+          {listening && <p className="text-primary animate-pulse">🎙️ 正在聆听...</p>}
+          {interim && !parsed && <p className="text-gray-500">识别：{interim}</p>}
+          {parsed && (
+            <div className="bg-green-50 text-green-700 rounded-lg px-3 py-2 space-y-0.5">
+              <p>✅ 已识别并填入</p>
+              {parsed.amount && <p>金额：¥{parsed.amount}</p>}
+              <p>类型：{parsed.type === 'income' ? '收入' : '支出'}</p>
+              {parsed.category && <p>分类：{parsed.category}</p>}
+              {parsed.note && <p>备注：{parsed.note}</p>}
+            </div>
+          )}
+          {error && <p className="text-red-500">{error}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============ SCREENSHOT UTILS ============
+function compressImage(fileOrBlob, maxWidth = 800, quality = 0.7) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let w = img.width, h = img.height;
+        if (w > maxWidth) { h = (maxWidth / w) * h; w = maxWidth; }
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataUrl = canvas.toDataURL('image/jpeg', quality);
+        // Create tiny thumbnail
+        const thumbCanvas = document.createElement('canvas');
+        const thumbW = 120, thumbH = (thumbW / w) * h;
+        thumbCanvas.width = thumbW; thumbCanvas.height = thumbH;
+        const tCtx = thumbCanvas.getContext('2d');
+        tCtx.drawImage(img, 0, 0, thumbW, thumbH);
+        const thumb = thumbCanvas.toDataURL('image/jpeg', 0.5);
+        resolve({ full: dataUrl, thumb });
+      };
+      img.src = e.target.result;
+    };
+    reader.readAsDataURL(fileOrBlob);
+  });
+}
+
+function tryExtractAmountFromText(text) {
+  if (!text) return null;
+  const patterns = [
+    /(?:金额|合计|总计|实付|实收|支付|收款|转账|消费|付款|价格|售价|单价)[：:\s]*(\d+\.?\d*)/,
+    /[¥￥]\s*(\d+\.?\d*)/,
+    /(\d+\.?\d*)\s*(?:元|块|圆)/,
+  ];
+  for (const p of patterns) {
+    const m = text.match(p);
+    if (m) return parseFloat(m[1]);
+  }
+  return null;
+}
+
+// ============ SCREENSHOT PREVIEW MODAL ============
+function ScreenshotPreview({ src, onClose }) {
+  return (
+    <div className="fixed inset-0 bg-black/90 z-[60] flex items-center justify-center fade-in" onClick={onClose}>
+      <div className="relative max-w-full max-h-full p-4">
+        <img src={src} className="max-w-[90vw] max-h-[85vh] object-contain rounded-lg" alt="凭证" />
+        <button onClick={onClose} className="absolute -top-1 -right-1 w-8 h-8 bg-white/20 text-white rounded-full flex items-center justify-center text-lg backdrop-blur-sm">✕</button>
+      </div>
+    </div>
+  );
+}
+
+// ============ PAYMENT NOTIFICATION PARSER ============
+function parsePaymentNotification(text) {
+  if (!text) return null;
+  const result = { amount: null, merchant: '', type: 'expense', note: '', source: '', category: '' };
+
+  // Alipay patterns
+  // "支付宝提醒：您在XX商户消费XX元" / "成功付款XX元" / "收款XX元"
+  const alipayExpense = text.match(/支付宝[^\n]*?(?:付款|消费|支付|扣款|购买|代扣)[^\n]*?(\d+\.?\d*)\s*元/);
+  const alipayIncome = text.match(/支付宝[^\n]*?(?:收款|到账|收入|转入|退款)[^\n]*?(\d+\.?\d*)\s*元/);
+  if (alipayExpense) {
+    result.amount = parseFloat(alipayExpense[1]);
+    result.source = '支付宝';
+    result.type = 'expense';
+    const merchantMatch = text.match(/(?:在|向|给|商户名?称?)[：:\s]*([^\s,，。；;]{2,20}?)(?:成功|付款|消费|支付|扣款|购买|代扣|金额)/);
+    if (merchantMatch) result.merchant = merchantMatch[1].trim();
+  } else if (alipayIncome) {
+    result.amount = parseFloat(alipayIncome[1]);
+    result.source = '支付宝';
+    result.type = 'income';
+  }
+
+  // WeChat Pay patterns
+  if (!result.amount) {
+    const wxExpense = text.match(/微信[^\n]*?(?:付款|消费|支付|扣款|购买)[^\n]*?(\d+\.?\d*)\s*元/);
+    const wxIncome = text.match(/微信[^\n]*?(?:收款|到账|收入|转入|退款|转账)[^\n]*?(\d+\.?\d*)\s*元/);
+    if (wxExpense) {
+      result.amount = parseFloat(wxExpense[1]);
+      result.source = '微信支付';
+      result.type = 'expense';
+      const mMatch = text.match(/(?:商户|收款方|向|给)[：:\s]*([^\s,，。；;]{2,20}?)(?:成功|付款|消费|金额)/);
+      if (mMatch) result.merchant = mMatch[1].trim();
+    } else if (wxIncome) {
+      result.amount = parseFloat(wxIncome[1]);
+      result.source = '微信支付';
+      result.type = 'income';
+    }
+  }
+
+  // Bank SMS patterns
+  if (!result.amount) {
+    const bankExpense = text.match(/(?:尾号\d{4})[^\n]*?(?:消费|支出|付款|扣款|取款|转账支出|POS)[^\n]*?(\d+\.?\d*)\s*元?/);
+    const bankIncome = text.match(/(?:尾号\d{4})[^\n]*?(?:收入|到账|入账|转入|存入|汇入)[^\n]*?(\d+\.?\d*)\s*元?/);
+    if (bankExpense) {
+      result.amount = parseFloat(bankExpense[1]);
+      result.source = '银行卡';
+      result.type = 'expense';
+      const tailMatch = text.match(/尾号(\d{4})/);
+      if (tailMatch) result.source = `银行卡(尾号${tailMatch[1]})`;
+      const mMatch = text.match(/(?:商户|收款|向|于)[：:\s]*([^\s,，。；;]{2,20}?)(?:消费|支出|付款|金额|扣款)/);
+      if (mMatch) result.merchant = mMatch[1].trim();
+    } else if (bankIncome) {
+      result.amount = parseFloat(bankIncome[1]);
+      result.source = '银行卡';
+      result.type = 'income';
+      const tailMatch = text.match(/尾号(\d{4})/);
+      if (tailMatch) result.source = `银行卡(尾号${tailMatch[1]})`;
+    }
+  }
+
+  // Generic payment patterns
+  if (!result.amount) {
+    const genericExpense = text.match(/(?:支付|付款|消费|扣款|花费|花了)[^\n]*?(\d+\.?\d*)\s*(?:元|块|¥|￥)/i);
+    const genericIncome = text.match(/(?:收款|到账|收入|转入|退款)[^\n]*?(\d+\.?\d*)\s*(?:元|块|¥|￥)/i);
+    if (genericExpense) {
+      result.amount = parseFloat(genericExpense[1]);
+      result.type = 'expense';
+    } else if (genericIncome) {
+      result.amount = parseFloat(genericIncome[1]);
+      result.type = 'income';
+    }
+  }
+
+  // Try ¥ symbol patterns
+  if (!result.amount) {
+    const yenMatch = text.match(/[¥￥]\s*(\d+\.?\d*)/);
+    if (yenMatch) {
+      result.amount = parseFloat(yenMatch[1]);
+    }
+  }
+
+  // Try pure number with unit
+  if (!result.amount) {
+    const numMatch = text.match(/(\d+\.?\d*)\s*(?:元|块|圆)/);
+    if (numMatch) result.amount = parseFloat(numMatch[1]);
+  }
+
+  if (!result.amount) return null;
+
+  // Map merchant/category
+  if (result.merchant) {
+    result.note = result.merchant;
+    const merchantCatMap = {
+      '美团': '餐饮', '饿了么': '餐饮', '肯德基': '餐饮', '麦当劳': '餐饮', '星巴克': '餐饮', '瑞幸': '餐饮',
+      '滴滴': '交通', '高德': '交通', '12306': '交通', '携程': '交通', '去哪儿': '交通',
+      '淘宝': '购物', '京东': '购物', '拼多多': '购物', '天猫': '购物', '苏宁': '购物',
+      '中国移动': '通讯', '中国联通': '通讯', '中国电信': '通讯',
+      '抖音': '娱乐', 'B站': '娱乐', '爱奇艺': '娱乐', '腾讯视频': '娱乐',
+      '医院': '医疗', '药房': '医疗', '药店': '医疗',
+    };
+    for (const [kw, cat] of Object.entries(merchantCatMap)) {
+      if (result.merchant.includes(kw)) { result.category = cat; break; }
+    }
+  }
+
+  if (!result.note && result.source) {
+    result.note = `${result.source}${result.type === 'expense' ? '消费' : '收入'}`;
+  }
+
+  return result;
+}
+
+// ============ QUICK CONFIRM DIALOG ============
+function QuickConfirmDialog({ data, categories, onConfirm, onEdit, onDismiss }) {
+  const catMap = useMemo(() => {
+    const m = {};
+    categories.forEach(c => { if (!m[c.name]) m[c.name] = c; });
+    return m;
+  }, [categories]);
+
+  const matchedCat = data.category ? catMap[data.category] : null;
+  const expCats = categories.filter(c => c.type === 'expense');
+  const incCats = categories.filter(c => c.type === 'income');
+  const relevantCats = data.type === 'income' ? incCats : expCats;
+
+  const [selectedCatId, setSelectedCatId] = useState(matchedCat?.id || (relevantCats.length > 0 ? relevantCats[0].id : ''));
+  const [selectedAccId, setSelectedAccId] = useState('');
+  const [accounts, setAccounts] = useState([]);
+
+  useEffect(() => {
+    dbGetAll('accounts').then(accs => {
+      const sorted = accs.sort((a, b) => a.sortOrder - b.sortOrder);
+      setAccounts(sorted);
+      if (sorted.length > 0) setSelectedAccId(sorted[0].id);
+    });
+  }, []);
+
+  function handleConfirm() {
+    onConfirm({
+      type: data.type,
+      amount: data.amount,
+      categoryId: selectedCatId,
+      accountId: selectedAccId,
+      note: data.note || data.merchant || '',
+      date: getToday(),
+    });
+  }
+
+  return (
+    <div className="fixed inset-0 modal-backdrop z-[55] flex items-center justify-center p-4 fade-in" onClick={e => e.target === e.currentTarget && onDismiss()}>
+      <div className="bg-white rounded-2xl w-full max-w-sm shadow-2xl slide-up overflow-hidden">
+        {/* Header */}
+        <div className={cn('px-4 pt-4 pb-3', data.type === 'expense' ? 'bg-red-50' : 'bg-green-50')}>
+          <div className="flex items-center justify-between mb-2">
+            <div className="flex items-center gap-2">
+              <span className="text-xl">{data.source === '支付宝' ? '🅰️' : data.source === '微信支付' ? '💚' : data.source.includes('银行卡') ? '💳' : '💰'}</span>
+              <span className="text-sm font-medium text-gray-700">{data.source || '支付提醒'}</span>
+            </div>
+            <button onClick={onDismiss} className="text-gray-400 hover:text-gray-600 text-lg">✕</button>
+          </div>
+          <div className="flex items-baseline gap-1">
+            <span className={cn('text-2xl font-bold', data.type === 'expense' ? 'text-red-500' : 'text-green-500')}>
+              {data.type === 'expense' ? '-' : '+'}¥{formatMoney(data.amount)}
+            </span>
+          </div>
+          {data.merchant && <p className="text-xs text-gray-500 mt-1">商户：{data.merchant}</p>}
+        </div>
+
+        {/* Category Selection */}
+        <div className="px-4 pt-3">
+          <p className="text-xs text-gray-400 mb-2">选择分类</p>
+          <div className="grid grid-cols-5 gap-1">
+            {relevantCats.slice(0, 10).map(cat => (
+              <button key={cat.id} onClick={() => setSelectedCatId(cat.id)}
+                className={cn('flex flex-col items-center gap-0.5 py-1.5 rounded-lg transition-all',
+                  selectedCatId === cat.id ? 'bg-primary-50 ring-1 ring-primary/30' : 'hover:bg-gray-50'
+                )}>
+                <span className="text-lg">{cat.icon}</span>
+                <span className="text-[10px] text-gray-600">{cat.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Account Selection */}
+        {accounts.length > 0 && (
+          <div className="px-4 pt-3">
+            <p className="text-xs text-gray-400 mb-2">选择账户</p>
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {accounts.map(acc => (
+                <button key={acc.id} onClick={() => setSelectedAccId(acc.id)}
+                  className={cn('flex items-center gap-1 px-2.5 py-1 rounded-full text-xs whitespace-nowrap border transition-all',
+                    selectedAccId === acc.id ? 'border-primary/30 bg-primary-50 text-primary-700' : 'border-gray-200 text-gray-500'
+                  )}>
+                  <span>{acc.icon}</span><span>{acc.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Action Buttons */}
+        <div className="px-4 pt-4 pb-4 flex gap-2">
+          <button onClick={onEdit}
+            className="flex-1 py-2.5 text-sm rounded-lg border border-gray-300 text-gray-600 hover:bg-gray-50 transition-colors">
+            ✏️ 编辑
+          </button>
+          <button onClick={handleConfirm}
+            className="flex-1 py-2.5 text-sm rounded-lg bg-primary text-white font-medium hover:bg-primary-700 transition-colors shadow-sm">
+            ✓ 确认记录
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============ FLOATING BALL ============
+// ============ FLOATING QUICK ENTRY (悬浮窗快捷记账) ============
+function FloatingQuickEntry({ categories, accounts, transactions, onSave, onClose, hasNotification, notificationCount, onNotificationClick }) {
+  const [expanded, setExpanded] = useState(false);
+  const [pos, setPos] = useState({ x: window.innerWidth - 60, y: window.innerHeight * 0.45 });
+  const [dragging, setDragging] = useState(false);
+  const dragStart = useRef({ x: 0, y: 0, px: 0, py: 0, moved: false });
+  const [snapped, setSnapped] = useState('right');
+  // Quick entry form state
+  const [qType, setQType] = useState('expense');
+  const [qAmount, setQAmount] = useState('');
+  const [qCatId, setQCatId] = useState('');
+  const [qAccId, setQAccId] = useState('');
+  const [qNote, setQNote] = useState('');
+  const [justSaved, setJustSaved] = useState(false);
+  const [recentCats, setRecentCats] = useState([]);
+  const amountRef = useRef(null);
+
+  // Calculate today's spending
+  const todayStr = getToday();
+  const todayTx = useMemo(() => transactions.filter(t => t.date === todayStr && t.type === 'expense'), [transactions, todayStr]);
+  const todayTotal = useMemo(() => todayTx.reduce((s, t) => s + t.amount, 0), [todayTx]);
+  const todayCount = todayTx.length;
+
+  // Get relevant categories (filtered by type)
+  const relevantCats = useMemo(() => {
+    const filtered = categories.filter(c => c.type === qType);
+    return filtered.sort((a, b) => a.sortOrder - b.sortOrder);
+  }, [categories, qType]);
+
+  // Compute recent categories from recent transactions
+  useEffect(() => {
+    const recent = transactions.slice(0, 30);
+    const catCount = {};
+    recent.forEach(t => {
+      if (t.type === qType && t.categoryId) {
+        catCount[t.categoryId] = (catCount[t.categoryId] || 0) + 1;
+      }
+    });
+    const sorted = Object.entries(catCount).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([id]) => id);
+    setRecentCats(sorted);
+    // Auto-select first recent or first category
+    if (sorted.length > 0 && !qCatId) setQCatId(sorted[0]);
+    else if (relevantCats.length > 0 && !qCatId) setQCatId(relevantCats[0].id);
+  }, [transactions, qType]);
+
+  // Auto-select first account
+  useEffect(() => {
+    if (accounts.length > 0 && !qAccId) setQAccId(accounts[0].id);
+  }, [accounts]);
+
+  // Focus amount input when expanded
+  useEffect(() => {
+    if (expanded && amountRef.current) {
+      setTimeout(() => amountRef.current?.focus(), 300);
+    }
+  }, [expanded]);
+
+  function handleTouchStart(e) {
+    const t = e.touches[0];
+    dragStart.current = { x: t.clientX, y: t.clientY, px: pos.x, py: pos.y, moved: false };
+    setDragging(true);
+  }
+
+  function handleTouchMove(e) {
+    if (!dragging) return;
+    e.preventDefault();
+    const t = e.touches[0];
+    const dx = t.clientX - dragStart.current.x;
+    const dy = t.clientY - dragStart.current.y;
+    if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragStart.current.moved = true;
+    const nx = Math.max(0, Math.min(window.innerWidth - 48, dragStart.current.px + dx));
+    const ny = Math.max(60, Math.min(window.innerHeight - 120, dragStart.current.py + dy));
+    setPos({ x: nx, y: ny });
+  }
+
+  function handleTouchEnd() {
+    setDragging(false);
+    const midX = window.innerWidth / 2;
+    if (pos.x < midX) {
+      setPos(p => ({ ...p, x: 8 }));
+      setSnapped('left');
+    } else {
+      setPos(p => ({ ...p, x: window.innerWidth - 56 }));
+      setSnapped('right');
+    }
+  }
+
+  function handleMouseDown(e) {
+    dragStart.current = { x: e.clientX, y: e.clientY, px: pos.x, py: pos.y, moved: false };
+    setDragging(true);
+    const onMove = (ev) => {
+      const dx = ev.clientX - dragStart.current.x;
+      const dy = ev.clientY - dragStart.current.y;
+      if (Math.abs(dx) > 3 || Math.abs(dy) > 3) dragStart.current.moved = true;
+      const nx = Math.max(0, Math.min(window.innerWidth - 48, dragStart.current.px + dx));
+      const ny = Math.max(60, Math.min(window.innerHeight - 120, dragStart.current.py + dy));
+      setPos({ x: nx, y: ny });
+    };
+    const onUp = () => {
+      setDragging(false);
+      const midX = window.innerWidth / 2;
+      setPos(p => {
+        const newX = p.x < midX ? 8 : window.innerWidth - 56;
+        setSnapped(p.x < midX ? 'left' : 'right');
+        return { ...p, x: newX };
+      });
+      window.removeEventListener('mousemove', onMove);
+      window.removeEventListener('mouseup', onUp);
+    };
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('mouseup', onUp);
+  }
+
+  function handleBallClick() {
+    if (dragStart.current.moved) return;
+    if (hasNotification) {
+      onNotificationClick();
+      return;
+    }
+    setExpanded(true);
+  }
+
+  async function handleQuickSave() {
+    const amt = parseFloat(qAmount);
+    if (!amt || amt <= 0 || !qCatId || !qAccId) return;
+    const now = new Date().toISOString();
+    await dbAdd('transactions', {
+      id: generateId(), type: qType, amount: amt, categoryId: qCatId, accountId: qAccId,
+      note: qNote, date: getToday(), createdAt: now, updatedAt: now
+    });
+    onSave();
+    // Visual feedback
+    setJustSaved(true);
+    setTimeout(() => { setJustSaved(false); setQAmount(''); setQNote(''); }, 800);
+  }
+
+  function handleClose() {
+    setExpanded(false);
+    setQAmount('');
+    setQNote('');
+  }
+
+  // Determine panel position
+  const panelOnLeft = snapped === 'left';
+  const panelStyle = {
+    position: 'fixed',
+    zIndex: 60,
+    [panelOnLeft ? 'left' : 'right']: '8px',
+    top: Math.min(pos.y - 10, window.innerHeight - 420),
+    width: 'calc(100vw - 16px)',
+    maxWidth: '360px'
+  };
+
+  // Collapsed: floating ball
+  if (!expanded) {
+    return (
+      <div
+        className={cn(
+          'fixed z-50 flex items-center justify-center transition-[width,height,border-radius] duration-200',
+          dragging ? 'w-14 h-14 rounded-2xl' : (snapped === 'right' ? 'w-12 h-12 rounded-l-2xl rounded-r-full' : 'w-12 h-12 rounded-r-2xl rounded-l-full'),
+          justSaved
+            ? 'bg-gradient-to-br from-green-400 to-emerald-500 shadow-lg shadow-green-300/50'
+            : hasNotification
+              ? 'bg-gradient-to-br from-orange-400 to-red-500 shadow-lg shadow-red-300/50'
+              : 'bg-gradient-to-br from-primary to-primary-700 shadow-lg shadow-primary/30'
+        )}
+        style={{ left: pos.x, top: pos.y, touchAction: 'none' }}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onMouseDown={handleMouseDown}
+        onClick={handleBallClick}
+      >
+        <span className="text-white text-xl select-none">
+          {justSaved ? '✓' : hasNotification ? '🔔' : '💰'}
+        </span>
+        {hasNotification && notificationCount > 0 && (
+          <span className="absolute -top-1 -right-1 w-5 h-5 bg-red-500 text-white text-[10px] font-bold rounded-full flex items-center justify-center border-2 border-white">
+            {notificationCount > 9 ? '9+' : notificationCount}
+          </span>
+        )}
+        {hasNotification && (
+          <span className="absolute inset-0 rounded-full animate-ping bg-red-400/30" />
+        )}
+      </div>
+    );
+  }
+
+  // Expanded: floating quick entry panel
+  const catMap = {};
+  categories.forEach(c => { catMap[c.id] = c; });
+  const accMap = {};
+  accounts.forEach(a => { accMap[a.id] = a; });
+
+  // Priority: recent cats first, then the rest
+  const displayCats = useMemo(() => {
+    const recentSet = new Set(recentCats);
+    const recentItems = recentCats.map(id => relevantCats.find(c => c.id === id)).filter(Boolean);
+    const restItems = relevantCats.filter(c => !recentSet.has(c.id));
+    return [...recentItems.slice(0, 5), ...restItems].slice(0, 10);
+  }, [recentCats, relevantCats]);
+
+  return (
+    <>
+      {/* Backdrop - transparent, click to close */}
+      <div className="fixed inset-0 z-50" onClick={handleClose} />
+      {/* Quick Entry Panel */}
+      <div style={panelStyle} className="slide-up">
+        <div className={cn(
+          'bg-white rounded-2xl shadow-2xl border border-gray-100 overflow-hidden',
+          justSaved && 'ring-2 ring-green-400'
+        )}>
+          {/* Header */}
+          <div className="flex items-center justify-between px-4 py-2.5 bg-gradient-to-r from-primary to-indigo-600">
+            <div className="flex items-center gap-2">
+              <span className="text-white text-sm font-medium">⚡ 快捷记账</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <span className="text-white/80 text-xs">
+                今日 <span className="font-bold text-white">¥{formatMoney(todayTotal)}</span>
+                {todayCount > 0 && <span className="text-white/60"> · {todayCount}笔</span>}
+              </span>
+              <button onClick={handleClose} className="text-white/70 hover:text-white text-lg leading-none">✕</button>
+            </div>
+          </div>
+
+          {/* Type Toggle */}
+          <div className="px-4 pt-3">
+            <div className="flex rounded-lg overflow-hidden border border-gray-200">
+              <button onClick={() => { setQType('expense'); setQCatId(''); }}
+                className={cn('flex-1 py-2 text-sm font-medium transition-colors', qType === 'expense' ? 'bg-red-50 text-red-600' : 'text-gray-500 bg-white')}>支出</button>
+              <button onClick={() => { setQType('income'); setQCatId(''); }}
+                className={cn('flex-1 py-2 text-sm font-medium transition-colors', qType === 'income' ? 'bg-green-50 text-green-600' : 'text-gray-500 bg-white')}>收入</button>
+            </div>
+          </div>
+
+          {/* Amount Input */}
+          <div className="px-4 pt-3">
+            <div className="flex items-baseline gap-1 pb-2 border-b border-gray-100">
+              <span className={cn('text-2xl font-light', qType === 'expense' ? 'text-red-400' : 'text-green-400')}>¥</span>
+              <input ref={amountRef} type="number" value={qAmount} onChange={e => setQAmount(e.target.value)} placeholder="0.00"
+                className={cn('text-3xl font-semibold flex-1 outline-none bg-transparent', qType === 'expense' ? 'text-red-500' : 'text-green-500')}
+                step="0.01" min="0" />
+            </div>
+          </div>
+
+          {/* Category Quick Select */}
+          <div className="px-4 pt-3">
+            <div className="flex items-center justify-between mb-2">
+              <p className="text-xs text-gray-400">{recentCats.length > 0 ? '常用分类' : '选择分类'}</p>
+              {recentCats.length > 0 && <span className="text-[10px] text-primary">⏱最近</span>}
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {displayCats.map(cat => (
+                <button key={cat.id} onClick={() => setQCatId(cat.id)}
+                  className={cn('flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs transition-all border',
+                    qCatId === cat.id
+                      ? (qType === 'expense' ? 'border-red-300 bg-red-50 text-red-600' : 'border-green-300 bg-green-50 text-green-600')
+                      : 'border-gray-200 text-gray-600 hover:bg-gray-50'
+                  )}>
+                  <span className="text-sm">{cat.icon}</span>
+                  <span>{cat.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Account & Note */}
+          <div className="px-4 pt-3 flex gap-2">
+            <div className="flex-1">
+              <p className="text-xs text-gray-400 mb-1.5">账户</p>
+              <div className="flex gap-1 overflow-x-auto pb-0.5">
+                {accounts.slice(0, 4).map(acc => (
+                  <button key={acc.id} onClick={() => setQAccId(acc.id)}
+                    className={cn('flex items-center gap-1 px-2 py-1 rounded-full text-xs whitespace-nowrap transition-all border',
+                      qAccId === acc.id ? 'border-primary/30 bg-primary-50 text-primary-700' : 'border-gray-200 text-gray-500'
+                    )}>
+                    <span>{acc.icon}</span><span>{acc.name}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Note */}
+          <div className="px-4 pt-2">
+            <input type="text" value={qNote} onChange={e => setQNote(e.target.value)} placeholder="备注（可选）"
+              className="w-full text-sm py-1.5 px-3 rounded-lg border border-gray-200 outline-none focus:border-primary/40 focus:ring-1 focus:ring-primary/20" />
+          </div>
+
+          {/* Save Button */}
+          <div className="px-4 pt-3 pb-3">
+            <button onClick={handleQuickSave} disabled={!qAmount || !qCatId || !qAccId}
+              className={cn('w-full py-2.5 rounded-xl text-sm font-medium text-white transition-all press-scale',
+                qAmount && qCatId && qAccId
+                  ? (qType === 'expense' ? 'bg-gradient-to-r from-red-500 to-red-600 shadow-md shadow-red-200' : 'bg-gradient-to-r from-green-500 to-green-600 shadow-md shadow-green-200')
+                  : 'bg-gray-300 cursor-not-allowed'
+              )}>
+              {justSaved ? '✓ 已记录' : '保存'}
+            </button>
+          </div>
+
+          {/* Today's breakdown mini-bar */}
+          {todayCount > 0 && (
+            <div className="px-4 pb-3 pt-0">
+              <div className="bg-gray-50 rounded-lg px-3 py-2">
+                <p className="text-[10px] text-gray-400 mb-1">今日消费明细</p>
+                <div className="space-y-0.5 max-h-16 overflow-y-auto">
+                  {todayTx.slice(0, 5).map(t => (
+                    <div key={t.id} className="flex justify-between text-xs">
+                      <span className="text-gray-600">{catMap[t.categoryId]?.icon || '📦'} {catMap[t.categoryId]?.name || '其他'}{t.note ? ` · ${t.note.slice(0, 8)}` : ''}</span>
+                      <span className="text-red-500 font-medium">-¥{formatMoney(t.amount)}</span>
+                    </div>
+                  ))}
+                  {todayCount > 5 && <p className="text-[10px] text-gray-400 text-center">还有{todayCount - 5}笔...</p>}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+// ============ DB (IndexedDB) - Singleton with connection caching ============
+const DB_NAME = 'bookkeeping_db';
+const DB_VER = 2;
+let _dbInstance = null;
+
+function openDB() {
+  if (_dbInstance && !_dbInstance.closed) return Promise.resolve(_dbInstance);
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VER);
+    req.onerror = () => reject(req.error);
+    req.onsuccess = () => { _dbInstance = req.result; resolve(_dbInstance); };
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      if (!db.objectStoreNames.contains('transactions')) {
+        const s = db.createObjectStore('transactions', { keyPath: 'id' });
+        s.createIndex('date', 'date');
+        s.createIndex('type', 'type');
+      }
+      if (!db.objectStoreNames.contains('categories')) {
+        const s = db.createObjectStore('categories', { keyPath: 'id' });
+        s.createIndex('type', 'type');
+      }
+      if (!db.objectStoreNames.contains('accounts')) {
+        db.createObjectStore('accounts', { keyPath: 'id' });
+      }
+    };
+    // Handle unexpected close
+    req.result?.addEventListener('close', () => { _dbInstance = null; });
+  });
+}
+
+function dbOp(storeName, mode, fn) {
+  return openDB().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(storeName, mode);
+    const store = tx.objectStore(storeName);
+    const result = fn(store);
+    if (result && result.onsuccess !== undefined) {
+      result.onsuccess = () => resolve(result.result);
+      result.onerror = () => reject(result.error);
+    } else {
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    }
+  }));
+}
+
+function dbGetAll(store) { return dbOp(store, 'readonly', s => s.getAll()); }
+function dbAdd(store, item) { return dbOp(store, 'readwrite', s => s.add(item)); }
+function dbPut(store, item) { return dbOp(store, 'readwrite', s => s.put(item)); }
+function dbDelete(store, id) { return dbOp(store, 'readwrite', s => s.delete(id)); }
+
+// Batch get all stores in one go (reduces DB open overhead)
+async function dbGetAllStores() {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction(['transactions', 'categories', 'accounts'], 'readonly');
+    const results = {};
+    tx.oncomplete = () => resolve(results);
+    tx.onerror = () => reject(tx.error);
+    results.transactions = tx.objectStore('transactions').getAll();
+    results.categories = tx.objectStore('categories').getAll();
+    results.accounts = tx.objectStore('accounts').getAll();
+  });
+}
+
+// Default data
+const EXPENSE_CATS = [
+  { name: '餐饮', icon: '🍜' }, { name: '交通', icon: '🚌' }, { name: '购物', icon: '🛒' },
+  { name: '住房', icon: '🏠' }, { name: '娱乐', icon: '🎮' }, { name: '医疗', icon: '💊' },
+  { name: '教育', icon: '📚' }, { name: '通讯', icon: '📱' }, { name: '服饰', icon: '👔' },
+  { name: '社交', icon: '🎂' }, { name: '宠物', icon: '🐱' }, { name: '其他', icon: '📦' },
+];
+const INCOME_CATS = [
+  { name: '工资', icon: '💰' }, { name: '奖金', icon: '🎁' }, { name: '投资', icon: '📈' },
+  { name: '兼职', icon: '💼' }, { name: '红包', icon: '🧧' }, { name: '退款', icon: '↩️' },
+  { name: '其他', icon: '📦' },
+];
+const DEFAULT_ACCOUNTS = [
+  { name: '现金', icon: '💵', color: '#22c55e' },
+  { name: '微信', icon: '💚', color: '#22c55e' },
+  { name: '支付宝', icon: '🔵', color: '#3b82f6' },
+  { name: '银行卡', icon: '💳', color: '#8b5cf6' },
+];
+
+async function initDB() {
+  const cats = await dbGetAll('categories');
+  if (cats.length === 0) {
+    for (const c of EXPENSE_CATS) {
+      await dbAdd('categories', { id: generateId(), name: c.name, icon: c.icon, type: 'expense', isDefault: true, sortOrder: EXPENSE_CATS.indexOf(c) });
+    }
+    for (const c of INCOME_CATS) {
+      await dbAdd('categories', { id: generateId(), name: c.name, icon: c.icon, type: 'income', isDefault: true, sortOrder: INCOME_CATS.indexOf(c) });
+    }
+    for (const a of DEFAULT_ACCOUNTS) {
+      await dbAdd('accounts', { id: generateId(), name: a.name, icon: a.icon, balance: 0, color: a.color, isDefault: true, sortOrder: DEFAULT_ACCOUNTS.indexOf(a) });
+    }
+  }
+}
+
+// ============ ADD TRANSACTION MODAL ============
+function AddTransaction({ onClose, onSaved, editTx, initialScreenshot }) {
+  const [type, setType] = useState(editTx?.type || 'expense');
+  const [amount, setAmount] = useState(editTx?.amount?.toString() || '');
+  const [catId, setCatId] = useState(editTx?.categoryId || '');
+  const [accId, setAccId] = useState(editTx?.accountId || '');
+  const [note, setNote] = useState(editTx?.note || '');
+  const [date, setDate] = useState(editTx?.date || getToday());
+  const [cats, setCats] = useState([]);
+  const [accs, setAccs] = useState([]);
+  const [screenshot, setScreenshot] = useState(editTx?.screenshot || null);
+  const [screenshotThumb, setScreenshotThumb] = useState(editTx?.screenshotThumb || null);
+  const fileInputRef = useRef(null);
+
+  // Handle initial screenshot from paste/upload
+  useEffect(() => {
+    if (initialScreenshot) {
+      setScreenshot(initialScreenshot.full);
+      setScreenshotThumb(initialScreenshot.thumb);
+    }
+  }, [initialScreenshot]);
+
+  useEffect(() => { loadData(); }, [type]);
+
+  async function loadData() {
+    const allCats = await dbGetAll('categories');
+    setCats(allCats.filter(c => c.type === type).sort((a, b) => a.sortOrder - b.sortOrder));
+    const allAccs = await dbGetAll('accounts');
+    setAccs(allAccs.sort((a, b) => a.sortOrder - b.sortOrder));
+    if (!editTx) setCatId('');
+    if (!editTx && allAccs.length > 0 && !accId) setAccId(allAccs[0].id);
+  }
+
+  async function handleScreenshotFile(file) {
+    if (!file || !file.type.startsWith('image/')) return;
+    const result = await compressImage(file);
+    setScreenshot(result.full);
+    setScreenshotThumb(result.thumb);
+  }
+
+  async function handleSave() {
+    const amt = parseFloat(amount);
+    if (!amt || amt <= 0 || !catId || !accId) return;
+    const now = new Date().toISOString();
+    const txData = { type, amount: amt, categoryId: catId, accountId: accId, note, date, screenshot: screenshot || undefined, screenshotThumb: screenshotThumb || undefined };
+    if (editTx) {
+      await dbPut('transactions', { ...editTx, ...txData, updatedAt: now });
+    } else {
+      await dbAdd('transactions', { id: generateId(), ...txData, createdAt: now, updatedAt: now });
+    }
+    onSaved();
+    onClose();
+  }
+
+  return (
+    <div className="fixed inset-0 modal-backdrop z-50 flex flex-col justify-end fade-in" onClick={e => e.target === e.currentTarget && onClose()}>
+      <div className="bg-white rounded-t-2xl max-h-[92vh] overflow-y-auto slide-up">
+        <div className="sticky top-0 bg-white z-10 px-4 pt-4 pb-2 border-b flex items-center justify-between">
+          <button onClick={onClose} className="text-gray-500 text-sm w-12 text-left">取消</button>
+          <span className="font-medium">{editTx ? '编辑' : '记一笔'}</span>
+          <button onClick={handleSave} className="text-sm font-medium text-primary w-12 text-right">保存</button>
+        </div>
+
+        {/* Type Toggle */}
+        <div className="px-4 pt-3">
+          <div className="flex rounded-lg overflow-hidden border border-gray-200">
+            <button onClick={() => setType('expense')} className={cn('flex-1 py-2.5 text-sm font-medium transition-colors', type === 'expense' ? 'bg-red-50 text-red-600' : 'text-gray-500 bg-white')}>支出</button>
+            <button onClick={() => setType('income')} className={cn('flex-1 py-2.5 text-sm font-medium transition-colors', type === 'income' ? 'bg-green-50 text-green-600' : 'text-gray-500 bg-white')}>收入</button>
+          </div>
+        </div>
+
+        {/* Voice + Amount */}
+        <div className="px-4 pt-5">
+          <div className="flex items-baseline gap-1 pb-3 border-b border-gray-100">
+            <span className={cn('text-3xl font-light', type === 'expense' ? 'text-red-400' : 'text-green-400')}>¥</span>
+            <input type="number" value={amount} onChange={e => setAmount(e.target.value)} placeholder="0.00"
+              className={cn('text-4xl font-semibold flex-1 outline-none bg-transparent', type === 'expense' ? 'text-red-500' : 'text-green-500')}
+              step="0.01" min="0" autoFocus />
+            <VoiceInputButton cats={cats} onResult={r => {
+              if (r.type) setType(r.type);
+              if (r.amount) setAmount(r.amount);
+              if (r.categoryId) setCatId(r.categoryId);
+              if (r.note) setNote(prev => prev ? prev + ' ' + r.note : r.note);
+            }} />
+          </div>
+        </div>
+
+        {/* Category Grid */}
+        <div className="px-4 pt-4">
+          <p className="text-xs text-gray-400 mb-2.5">选择分类</p>
+          <div className="grid grid-cols-5 gap-y-1 gap-x-1">
+            {cats.map(cat => (
+              <button key={cat.id} onClick={() => setCatId(cat.id)}
+                className={cn('flex flex-col items-center gap-1 py-2.5 rounded-xl transition-all',
+                  catId === cat.id ? (type === 'expense' ? 'bg-red-50 ring-1 ring-red-200' : 'bg-green-50 ring-1 ring-green-200') : 'hover:bg-gray-50'
+                )}>
+                <span className="text-2xl">{cat.icon}</span>
+                <span className="text-[11px] text-gray-600">{cat.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Account */}
+        <div className="px-4 pt-4">
+          <p className="text-xs text-gray-400 mb-2">选择账户</p>
+          <div className="flex gap-2 overflow-x-auto pb-1 -mx-1 px-1">
+            {accs.map(acc => (
+              <button key={acc.id} onClick={() => setAccId(acc.id)}
+                className={cn('flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm whitespace-nowrap transition-all border',
+                  accId === acc.id ? 'border-primary/30 bg-primary-50 text-primary-700' : 'border-gray-200 text-gray-600'
+                )}>
+                <span>{acc.icon}</span><span>{acc.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Date & Note */}
+        <div className="px-4 pt-4 space-y-3">
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-gray-400 w-10">日期</span>
+            <input type="date" value={date} onChange={e => setDate(e.target.value)}
+              className="flex-1 text-sm bg-gray-50 rounded-lg px-3 py-2.5 outline-none border border-gray-200 focus:border-primary-600" />
+          </div>
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-gray-400 w-10">备注</span>
+            <input type="text" value={note} onChange={e => setNote(e.target.value)} placeholder="添加备注..."
+              className="flex-1 text-sm bg-gray-50 rounded-lg px-3 py-2.5 outline-none border border-gray-200 focus:border-primary-600" />
+          </div>
+        </div>
+
+        {/* Screenshot / Receipt */}
+        <div className="px-4 pt-4 pb-8">
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-xs text-gray-400">凭证截图</p>
+            <div className="flex gap-2">
+              {screenshot && (
+                <button onClick={() => { setScreenshot(null); setScreenshotThumb(null); }}
+                  className="text-xs text-red-400 hover:text-red-600">移除</button>
+              )}
+              <button onClick={() => fileInputRef.current?.click()}
+                className="text-xs px-2 py-1 rounded-md border border-primary text-primary hover:bg-primary-50">📷 添加</button>
+            </div>
+          </div>
+          <input ref={fileInputRef} type="file" accept="image/*" className="hidden"
+            onChange={e => { if (e.target.files[0]) handleScreenshotFile(e.target.files[0]); e.target.value = ''; }} />
+          {screenshotThumb ? (
+            <div className="relative inline-block">
+              <img src={screenshotThumb} className="w-24 h-auto rounded-lg border border-gray-200 shadow-sm cursor-pointer hover:opacity-80 transition-opacity" alt="凭证"
+                onClick={() => { /* preview handled by parent */ }} />
+              <span className="absolute bottom-1 right-1 bg-black/50 text-white text-[9px] px-1 rounded">截图</span>
+            </div>
+          ) : (
+            <div className="text-center py-4 border-2 border-dashed border-gray-200 rounded-lg text-gray-400"
+              onClick={() => fileInputRef.current?.click()}>
+              <p className="text-lg">📸</p>
+              <p className="text-xs mt-1">粘贴截图或点击上传</p>
+              <p className="text-[10px] text-gray-300 mt-0.5">Ctrl+V 粘贴 / 选择图片</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============ TRANSACTION LIST ============
+function TransactionList({ transactions, categories, accounts, onEdit, onDelete, onPreviewScreenshot }) {
+  const catMap = useMemo(() => new Map(categories.map(c => [c.id, c])), [categories]);
+  const accMap = useMemo(() => new Map(accounts.map(a => [a.id, a])), [accounts]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [showSearch, setShowSearch] = useState(false);
+  const searchRef = useRef(null);
+
+  const filtered = useMemo(() => {
+    if (!searchQuery.trim()) return transactions;
+    const q = searchQuery.trim().toLowerCase();
+    return transactions.filter(t => {
+      const cat = catMap.get(t.categoryId);
+      const acc = accMap.get(t.accountId);
+      const catName = cat?.name || '';
+      const accName = acc?.name || '';
+      return (t.note || '').toLowerCase().includes(q)
+        || catName.includes(q)
+        || accName.includes(q)
+        || t.amount.toString().includes(q)
+        || (t.type === 'expense' ? '支出' : '收入').includes(q);
+    });
+  }, [transactions, searchQuery, catMap, accMap]);
+
+  const grouped = useMemo(() => {
+    const g = {};
+    filtered.forEach(t => { if (!g[t.date]) g[t.date] = []; g[t.date].push(t); });
+    return g;
+  }, [filtered]);
+
+  const sortedDates = useMemo(() => Object.keys(grouped).sort((a, b) => b.localeCompare(a)), [grouped]);
+
+  function dailyTotal(date) {
+    return grouped[date].reduce((s, t) => t.type === 'expense' ? s - t.amount : s + t.amount, 0);
+  }
+
+  // Swipe-to-delete state
+  const [swipedId, setSwipedId] = useState(null);
+  const swipeStartX = useRef(0);
+  const [swipeOffset, setSwipeOffset] = useState(0);
+
+  function handleTouchStart(e, id) {
+    swipeStartX.current = e.touches[0].clientX;
+    if (swipedId && swipedId !== id) setSwipedId(null);
+  }
+
+  function handleTouchMove(e, id) {
+    const dx = e.touches[0].clientX - swipeStartX.current;
+    if (dx < -10) {
+      setSwipedId(id);
+      setSwipeOffset(Math.max(dx, -80));
+    } else if (dx > 20 && swipedId === id) {
+      setSwipedId(null);
+      setSwipeOffset(0);
+    }
+  }
+
+  function handleDelete(id) {
+    if (confirm('确定删除这条记录？')) {
+      onDelete(id);
+      setSwipedId(null);
+      setSwipeOffset(0);
+    }
+  }
+
+  if (transactions.length === 0) {
+    return (
+      <div className="text-center py-16 text-gray-400">
+        <p className="text-5xl mb-3">📝</p>
+        <p className="text-sm">还没有记录</p>
+        <p className="text-xs mt-1">点击 + 记账 · 🎤 语音 · 📸 粘贴截图</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {/* Search Bar */}
+      <div className="flex items-center gap-2">
+        {showSearch ? (
+          <div className="flex-1 flex items-center bg-white rounded-xl border border-gray-200 px-3 py-2 shadow-sm">
+            <span className="text-gray-400 mr-2">🔍</span>
+            <input
+              ref={searchRef}
+              type="text"
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              placeholder="搜索备注、分类、金额..."
+              className="flex-1 text-sm outline-none bg-transparent"
+              autoFocus
+            />
+            {searchQuery && (
+              <button onClick={() => setSearchQuery('')} className="text-gray-400 text-sm ml-1">✕</button>
+            )}
+            <button onClick={() => { setShowSearch(false); setSearchQuery(''); }} className="text-primary text-sm ml-2 whitespace-nowrap">取消</button>
+          </div>
+        ) : (
+          <>
+            <div className="flex-1" />
+            <button onClick={() => { setShowSearch(true); setTimeout(() => searchRef.current?.focus(), 100); }}
+              className="w-9 h-9 rounded-full bg-white border border-gray-200 flex items-center justify-center text-gray-400 hover:bg-gray-50 shadow-sm press-scale">
+              🔍
+            </button>
+          </>
+        )}
+      </div>
+
+      {/* Search Results Count */}
+      {searchQuery.trim() && (
+        <p className="text-xs text-gray-400 px-1">找到 {filtered.length} 条记录</p>
+      )}
+
+      {sortedDates.length === 0 && searchQuery && (
+        <div className="text-center py-8 text-gray-400">
+          <p className="text-lg">🔍</p>
+          <p className="text-sm mt-1">未找到匹配的记录</p>
+        </div>
+      )}
+
+      {sortedDates.map(date => (
+        <div key={date}>
+          <div className="flex items-center justify-between mb-1.5 px-1">
+            <span className="text-xs text-gray-400">{formatDate(date)}</span>
+            <span className={cn('text-xs', dailyTotal(date) >= 0 ? 'text-green-500' : 'text-red-400')}>
+              {dailyTotal(date) >= 0 ? '+' : ''}{formatMoney(dailyTotal(date))}
+            </span>
+          </div>
+          <div className="bg-white rounded-xl overflow-hidden border border-gray-100 shadow-sm">
+            {grouped[date].map((t, idx) => {
+              const cat = catMap.get(t.categoryId);
+              const acc = accMap.get(t.accountId);
+              const isSwiped = swipedId === t.id;
+              return (
+                <div key={t.id} className="relative overflow-hidden"
+                  onTouchStart={e => handleTouchStart(e, t.id)}
+                  onTouchMove={e => handleTouchMove(e, t.id)}>
+                  <div className={cn('flex items-center gap-3 px-4 py-3 active:bg-gray-50 transition-colors cursor-pointer transition-transform',
+                    idx < grouped[date].length - 1 && 'border-b border-gray-50',
+                    isSwiped && '-translate-x-[72px]')}
+                    onClick={() => { if (!isSwiped) onEdit(t); }}>
+                    <span className="text-2xl">{cat?.icon || '📦'}</span>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <p className="text-sm font-medium text-gray-800">{cat?.name || '未知'}</p>
+                        {t.screenshot && (
+                          <button onClick={(e) => { e.stopPropagation(); onPreviewScreenshot(t.screenshot); }}
+                            className="text-[10px] px-1 py-0.5 rounded bg-blue-50 text-blue-500 hover:bg-blue-100 transition-colors">📸</button>
+                        )}
+                      </div>
+                      <p className="text-xs text-gray-400 truncate">{t.note || acc?.name || ''}</p>
+                    </div>
+                    <span className={cn('text-sm font-semibold', t.type === 'expense' ? 'text-gray-800' : 'text-green-600')}>
+                      {t.type === 'expense' ? '-' : '+'}{formatMoney(t.amount)}
+                    </span>
+                  </div>
+                  {/* Swipe Delete Button */}
+                  {isSwiped && (
+                    <button onClick={() => handleDelete(t.id)}
+                      className="absolute right-0 top-0 bottom-0 w-[72px] bg-red-500 text-white flex items-center justify-center text-sm font-medium">
+                      删除
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ============ STATISTICS ============
+function Statistics({ transactions, categories, month }) {
+  const catMap = useMemo(() => new Map(categories.map(c => [c.id, c])), [categories]);
+
+  const stats = useMemo(() => {
+    const { start, end } = getMonthRange(month);
+    const mTx = transactions.filter(t => t.date >= start && t.date <= end);
+    const totalExpense = mTx.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+    const totalIncome = mTx.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+
+    const byCat = {};
+    mTx.filter(t => t.type === 'expense').forEach(t => { byCat[t.categoryId] = (byCat[t.categoryId] || 0) + t.amount; });
+
+    const sortedCats = Object.entries(byCat).map(([id, amt]) => ({
+      id, cat: catMap.get(id), amount: amt, pct: totalExpense > 0 ? amt / totalExpense * 100 : 0
+    })).sort((a, b) => b.amount - a.amount);
+
+    // Daily trend
+    const [y, m] = month.split('-').map(Number);
+    const lastDay = new Date(y, m, 0).getDate();
+    const daily = [];
+    for (let d = 1; d <= lastDay; d++) {
+      const ds = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const dayTx = mTx.filter(t => t.date === ds);
+      daily.push({ day: d, expense: dayTx.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0), income: dayTx.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0) });
+    }
+    const maxExp = Math.max(...daily.map(d => d.expense), 1);
+
+    return { totalExpense, totalIncome, sortedCats, daily, maxExp };
+  }, [transactions, categories, month]);
+
+  const colors = ['#4f46e5', '#7c3aed', '#ec4899', '#f43f5e', '#f97316', '#eab308', '#22c55e', '#06b6d4', '#3b82f6', '#8b5cf6', '#a855f7', '#d946ef'];
+
+  return (
+    <div className="space-y-4">
+      {/* Summary */}
+      <div className="grid grid-cols-2 gap-3">
+        <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
+          <p className="text-xs text-gray-400 mb-1">本月支出</p>
+          <p className="text-xl font-bold text-red-500">¥{formatMoney(stats.totalExpense)}</p>
+        </div>
+        <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
+          <p className="text-xs text-gray-400 mb-1">本月收入</p>
+          <p className="text-xl font-bold text-green-500">¥{formatMoney(stats.totalIncome)}</p>
+        </div>
+      </div>
+
+      {/* Balance */}
+      <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
+        <div className="flex items-center justify-between">
+          <span className="text-sm text-gray-500">本月结余</span>
+          <span className={cn('text-lg font-bold', stats.totalIncome - stats.totalExpense >= 0 ? 'text-green-600' : 'text-red-500')}>
+            ¥{formatMoney(stats.totalIncome - stats.totalExpense)}
+          </span>
+        </div>
+        {stats.totalIncome > 0 && (
+          <div className="mt-3">
+            <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+              <div className="bg-red-400 h-full rounded-full transition-all" style={{ width: `${Math.min(stats.totalExpense / stats.totalIncome * 100, 100)}%` }} />
+            </div>
+            <p className="text-xs text-gray-400 mt-1">支出占比 {(stats.totalExpense / stats.totalIncome * 100).toFixed(1)}%</p>
+          </div>
+        )}
+      </div>
+
+      {/* Category Breakdown */}
+      <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
+        <h3 className="text-sm font-medium text-gray-700 mb-3">支出分类</h3>
+        {stats.sortedCats.length === 0 ? (
+          <p className="text-xs text-gray-400 text-center py-6">本月暂无支出</p>
+        ) : (
+          <div className="space-y-3">
+            {stats.sortedCats.map((item, i) => (
+              <div key={item.id}>
+                <div className="flex items-center justify-between mb-1">
+                  <div className="flex items-center gap-2">
+                    <span>{item.cat?.icon}</span>
+                    <span className="text-sm">{item.cat?.name}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="text-sm font-medium">¥{formatMoney(item.amount)}</span>
+                    <span className="text-xs text-gray-400 w-12 text-right">{item.pct.toFixed(1)}%</span>
+                  </div>
+                </div>
+                <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                  <div className="h-full rounded-full transition-all" style={{ width: `${item.pct}%`, backgroundColor: colors[i % colors.length] }} />
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Daily Trend */}
+      <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
+        <h3 className="text-sm font-medium text-gray-700 mb-3">每日支出趋势</h3>
+        <div className="flex items-end gap-px h-24">
+          {stats.daily.map((d, i) => (
+            <div key={i} className="flex-1 flex flex-col items-center justify-end h-full">
+              <div className="w-full rounded-t-sm transition-all" style={{
+                height: d.expense > 0 ? `${Math.max((d.expense / stats.maxExp) * 85, 3)}%` : '2px',
+                backgroundColor: d.expense > 0 ? 'rgba(239,68,68,0.5)' : 'rgba(229,231,235,0.5)',
+              }} />
+              {(d.day === 1 || d.day === 10 || d.day === 20 || d.day === stats.daily.length) && (
+                <span className="text-[8px] text-gray-400 mt-1">{d.day}</span>
+              )}
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============ FINANCIAL ADVISOR ============
+function FinancialAdvisor({ transactions, categories, accounts, month }) {
+  const catMap = useMemo(() => new Map(categories.map(c => [c.id, c])), [categories]);
+
+  // Multi-month analysis (need at least 1 month data)
+  const analysis = useMemo(() => {
+    const { start, end } = getMonthRange(month);
+    const mTx = transactions.filter(t => t.date >= start && t.date <= end);
+
+    // Current month stats
+    const totalExpense = mTx.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+    const totalIncome = mTx.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+    const savings = totalIncome - totalExpense;
+    const savingsRate = totalIncome > 0 ? savings / totalIncome * 100 : 0;
+
+    // Category breakdown
+    const byCat = {};
+    mTx.filter(t => t.type === 'expense').forEach(t => { byCat[t.categoryId] = (byCat[t.categoryId] || 0) + t.amount; });
+    const sortedCats = Object.entries(byCat)
+      .map(([id, amt]) => ({ id, cat: catMap.get(id), amount: amt, pct: totalExpense > 0 ? amt / totalExpense * 100 : 0 }))
+      .sort((a, b) => b.amount - a.amount);
+
+    // Top spending category
+    const topCat = sortedCats[0] || null;
+    const top3Cats = sortedCats.slice(0, 3);
+
+    // Previous month comparison
+    const [cy, cm] = month.split('-').map(Number);
+    const prevMonth = cm === 1 ? `${cy - 1}-12` : `${cy}-${String(cm - 1).padStart(2, '0')}`;
+    const prevRange = getMonthRange(prevMonth);
+    const prevTx = transactions.filter(t => t.date >= prevRange.start && t.date <= prevRange.end);
+    const prevExpense = prevTx.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0);
+    const prevIncome = prevTx.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0);
+    const expenseChange = prevExpense > 0 ? (totalExpense - prevExpense) / prevExpense * 100 : 0;
+    const incomeChange = prevIncome > 0 ? (totalIncome - prevIncome) / prevIncome * 100 : 0;
+    const hasPrevData = prevExpense > 0 || prevIncome > 0;
+
+    // Spending frequency analysis
+    const expenseDays = new Set(mTx.filter(t => t.type === 'expense').map(t => t.date)).size;
+    const daysInMonth = new Date(cy, cm, 0).getDate();
+    const daysPassed = Math.min(new Date().getDate(), daysInMonth);
+    const avgDailyExpense = daysPassed > 0 ? totalExpense / daysPassed : 0;
+    const estimatedMonthExpense = avgDailyExpense * daysInMonth;
+
+    // Emergency fund estimate (3-6 months expenses)
+    const monthlyAvgExpense = hasPrevData ? (totalExpense + prevExpense) / 2 : totalExpense;
+    const emergencyFundMin = monthlyAvgExpense * 3;
+    const emergencyFundMax = monthlyAvgExpense * 6;
+
+    // Spending stability (standard deviation of daily expense)
+    const dailyExpenses = [];
+    for (let d = 1; d <= daysPassed; d++) {
+      const ds = `${cy}-${String(cm).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const dayTotal = mTx.filter(t => t.type === 'expense' && t.date === ds).reduce((s, t) => s + t.amount, 0);
+      dailyExpenses.push(dayTotal);
+    }
+    const mean = dailyExpenses.length > 0 ? dailyExpenses.reduce((a, b) => a + b, 0) / dailyExpenses.length : 0;
+    const variance = dailyExpenses.length > 1 ? dailyExpenses.reduce((s, v) => s + Math.pow(v - mean, 2), 0) / (dailyExpenses.length - 1) : 0;
+    const stdDev = Math.sqrt(variance);
+    const cv = mean > 0 ? stdDev / mean : 0; // coefficient of variation
+
+    // Large transactions (> 20% of monthly expense)
+    const largeTx = mTx.filter(t => t.type === 'expense' && totalExpense > 0 && t.amount > totalExpense * 0.2)
+      .sort((a, b) => b.amount - a.amount).slice(0, 3);
+
+    // Weekend vs weekday spending
+    let weekdayExpense = 0, weekendExpense = 0, weekdayCount = 0, weekendCount = 0;
+    mTx.filter(t => t.type === 'expense').forEach(t => {
+      const day = new Date(t.date + 'T00:00:00').getDay();
+      if (day === 0 || day === 6) { weekendExpense += t.amount; weekendCount++; }
+      else { weekdayExpense += t.amount; weekdayCount++; }
+    });
+
+    return {
+      totalExpense, totalIncome, savings, savingsRate,
+      sortedCats, topCat, top3Cats,
+      prevExpense, prevIncome, expenseChange, incomeChange, hasPrevData,
+      expenseDays, daysPassed, avgDailyExpense, estimatedMonthExpense,
+      emergencyFundMin, emergencyFundMax, monthlyAvgExpense,
+      stdDev, cv,
+      largeTx,
+      weekdayExpense, weekendExpense, weekdayCount, weekendCount,
+      expenseCount: mTx.filter(t => t.type === 'expense').length
+    };
+  }, [transactions, categories, month, catMap]);
+
+  // Generate advice based on analysis
+  const advice = useMemo(() => {
+    const items = [];
+    const a = analysis;
+
+    if (a.totalExpense === 0 && a.totalIncome === 0) {
+      return [];
+    }
+
+    // 1. Savings rate evaluation
+    if (a.totalIncome > 0) {
+      if (a.savingsRate < 0) {
+        items.push({
+          level: 'danger', icon: '🚨', title: '支出超过收入',
+          desc: `本月支出超出收入 ¥${formatMoney(Math.abs(a.savings))}，建议立即审视非必要开支。`,
+          action: '列出所有非必要支出，逐一判断是否可以削减'
+        });
+      } else if (a.savingsRate < 10) {
+        items.push({
+          level: 'warn', icon: '⚠️', title: '储蓄率偏低',
+          desc: `当前储蓄率仅 ${a.savingsRate.toFixed(1)}%，建议至少达到20%。每月可多存 ¥${formatMoney(a.totalIncome * 0.2 - a.savings)}。`,
+          action: '设定自动转账，发薪日立即转入储蓄账户'
+        });
+      } else if (a.savingsRate < 20) {
+        items.push({
+          level: 'info', icon: '📈', title: '储蓄率有提升空间',
+          desc: `储蓄率 ${a.savingsRate.toFixed(1)}%，还不错！但距离"标准线"20%还有差距。`,
+          action: '尝试"先存后花"策略：收入到账先转20%到储蓄'
+        });
+      } else if (a.savingsRate < 40) {
+        items.push({
+          level: 'good', icon: '💪', title: '储蓄习惯良好',
+          desc: `储蓄率 ${a.savingsRate.toFixed(1)}%，超过大多数人！继续坚持。`,
+          action: '考虑将部分储蓄配置到指数基金，让钱生钱'
+        });
+      } else {
+        items.push({
+          level: 'great', icon: '🏆', title: '理财达人级别',
+          desc: `储蓄率 ${a.savingsRate.toFixed(1)}%，非常优秀！你已经掌握了攒钱的核心。`,
+          action: '高储蓄率意味着可以考虑更积极的投资策略'
+        });
+      }
+    }
+
+    // 2. Category concentration warning
+    if (a.topCat && a.topCat.pct > 40 && a.totalExpense > 100) {
+      items.push({
+        level: 'warn', icon: '🔍', title: `${a.topCat.cat?.name || '某分类'}支出占比过高`,
+        desc: `${a.topCat.cat?.name}占支出的 ${a.topCat.pct.toFixed(1)}%（¥${formatMoney(a.topCat.amount)}），超过40%警戒线。`,
+        action: a.topCat.cat?.name === '餐饮' ? '尝试每周做2-3次饭、减少外卖频率'
+              : a.topCat.cat?.name === '购物' ? '购物前等24小时再决定，区分"需要"和"想要"'
+              : a.topCat.cat?.name === '娱乐' ? '设定每月娱乐预算上限，优先选择免费/低价活动'
+              : `检查${a.topCat.cat?.name}中哪些是可优化的`
+      });
+    }
+
+    // 3. Month-over-month trend
+    if (a.hasPrevData && Math.abs(a.expenseChange) > 15) {
+      if (a.expenseChange > 0) {
+        items.push({
+          level: 'warn', icon: '📉', title: '支出环比上涨',
+          desc: `比上月多花了 ${a.expenseChange.toFixed(1)}%（+¥${formatMoney(a.totalExpense - a.prevExpense)}），需要关注。`,
+          action: '对比两月明细，找出增长最多的分类并控制'
+        });
+      } else {
+        items.push({
+          level: 'good', icon: '✅', title: '支出环比下降',
+          desc: `比上月少花了 ${Math.abs(a.expenseChange).toFixed(1)}%（-¥${formatMoney(a.prevExpense - a.totalExpense)}），继续保持！`,
+          action: '把省下的钱转入储蓄或投资账户'
+        });
+      }
+    }
+
+    // 4. Emergency fund recommendation
+    if (a.monthlyAvgExpense > 0) {
+      items.push({
+        level: 'info', icon: '🏦', title: '应急储备金建议',
+        desc: `按月均支出 ¥${formatMoney(a.monthlyAvgExpense)} 计算，建议储备 ¥${formatMoney(a.emergencyFundMin)}~¥${formatMoney(a.emergencyFundMax)}（3-6个月开支）。`,
+        action: '如果还没储备，每月定存 ¥' + formatMoney(a.monthlyAvgExpense * 0.5) + ' 加速积累'
+      });
+    }
+
+    // 5. Spending stability
+    if (a.cv > 1.5 && a.daysPassed > 7) {
+      items.push({
+        level: 'info', icon: '🎢', title: '消费波动较大',
+        desc: `日均消费 ¥${formatMoney(a.avgDailyExpense)}，但波动系数 ${a.cv.toFixed(1)}，说明花钱不够规律。`,
+        action: '尝试设定每日消费上限 ¥' + formatMoney(a.avgDailyExpense * 1.2) + '，避免冲动消费'
+      });
+    }
+
+    // 6. Large transaction alert
+    if (a.largeTx.length > 0) {
+      const tx = a.largeTx[0];
+      const cat = catMap.get(tx.categoryId);
+      items.push({
+        level: 'info', icon: '💰', title: '大额支出提醒',
+        desc: `有一笔 ¥${formatMoney(tx.amount)} 的${cat?.name || ''}支出，占月支出 ${(tx.amount / a.totalExpense * 100).toFixed(1)}%。`,
+        action: '大额支出提前规划，避免挤占日常预算'
+      });
+    }
+
+    // 7. Weekend spending pattern
+    if (a.weekendCount > 0 && a.weekdayCount > 0) {
+      const wkndAvg = a.weekendExpense / a.weekendCount;
+      const wkdayAvg = a.weekdayExpense / a.weekdayCount;
+      if (wkndAvg > wkdayAvg * 2) {
+        items.push({
+          level: 'info', icon: '🎉', title: '周末消费偏高',
+          desc: `周末笔均 ¥${formatMoney(wkndAvg)}，工作日笔均 ¥${formatMoney(wkdayAvg)}，周末是工作日的 ${(wkndAvg / wkdayAvg).toFixed(1)} 倍。`,
+          action: '周末活动提前规划预算，选择性价比高的休闲方式'
+        });
+      }
+    }
+
+    // 8. Estimated month-end projection
+    if (a.daysPassed > 10 && a.daysPassed < 28) {
+      items.push({
+        level: a.estimatedMonthExpense > a.totalIncome ? 'warn' : 'info',
+        icon: '🔮', title: '月末支出预测',
+        desc: `按当前节奏，预计本月支出 ¥${formatMoney(a.estimatedMonthExpense)}，${a.estimatedMonthExpense > a.totalIncome ? '将超出收入！' : '在收入范围内。'}`,
+        action: a.estimatedMonthExpense > a.totalIncome
+          ? '建议即日起减少非必要开支，控制日均 ¥' + formatMoney((a.totalIncome - a.totalExpense) / (30 - a.daysPassed))
+          : '保持当前节奏即可'
+      });
+    }
+
+    // 9. Investment suggestion based on savings
+    if (a.savingsRate >= 20 && a.savings > 0) {
+      const investable = a.savings * 0.6; // 60% of savings for investment
+      items.push({
+        level: 'good', icon: '📊', title: '投资配置建议',
+        desc: `月结余 ¥${formatMoney(a.savings)}，建议60%（¥${formatMoney(investable)}）用于投资增值。`,
+        action: investable < 500 ? '积累到500元以上再开基金定投，降低手续费占比'
+              : investable < 2000 ? '推荐宽基指数基金定投（沪深300/中证500），月投¥' + formatMoney(investable)
+              : '构建组合：50%宽基指数 + 30%行业ETF + 20%货币基金，月投¥' + formatMoney(investable)
+      });
+    }
+
+    // 10. Specific category optimization tips
+    const catAdvice = {};
+    a.sortedCats.forEach(item => {
+      const name = item.cat?.name;
+      if (!name) return;
+      if (catAdvice[name]) return;
+      if (item.pct > 15 && item.amount > 200) {
+        const tips = {
+          '餐饮': { tip: '减少外卖频次、自带午餐、批量采购食材', save: item.amount * 0.2 },
+          '交通': { tip: '办理月卡/季卡、拼车出行、短途骑行', save: item.amount * 0.15 },
+          '购物': { tip: '列购物清单、利用优惠季集中采购', save: item.amount * 0.25 },
+          '娱乐': { tip: '善用免费资源、控制游戏/订阅支出', save: item.amount * 0.2 },
+          '服饰': { tip: '换季打折采购、控制冲动消费', save: item.amount * 0.3 },
+          '通讯': { tip: '对比运营商套餐、合并冗余订阅', save: item.amount * 0.15 },
+          '社交': { tip: '控制随礼频次、选择心意代替高价礼品', save: item.amount * 0.15 },
+        };
+        if (tips[name]) {
+          catAdvice[name] = true;
+          items.push({
+            level: 'info', icon: item.cat.icon, title: `${name}优化建议`,
+            desc: `${name}月支出 ¥${formatMoney(item.amount)}（占${item.pct.toFixed(1)}%），${tips[name].tip}。`,
+            action: `预计每月可节省 ¥${formatMoney(tips[name].save)}`
+          });
+        }
+      }
+    });
+
+    return items;
+  }, [analysis, catMap]);
+
+  // Financial health score
+  const healthScore = useMemo(() => {
+    let score = 50; // base
+    const a = analysis;
+
+    // Savings rate bonus/penalty
+    if (a.savingsRate >= 40) score += 25;
+    else if (a.savingsRate >= 20) score += 15;
+    else if (a.savingsRate >= 10) score += 5;
+    else if (a.savingsRate < 0) score -= 20;
+    else score -= 5;
+
+    // Spending stability
+    if (a.cv < 0.8) score += 10;
+    else if (a.cv < 1.5) score += 5;
+    else if (a.cv > 2.5) score -= 10;
+
+    // Month-over-month trend
+    if (a.hasPrevData) {
+      if (a.expenseChange < -10) score += 10;
+      else if (a.expenseChange > 20) score -= 10;
+    }
+
+    // Category concentration (too concentrated is risky)
+    if (a.topCat && a.topCat.pct < 30) score += 5;
+    else if (a.topCat && a.topCat.pct > 50) score -= 5;
+
+    return Math.max(0, Math.min(100, score));
+  }, [analysis]);
+
+  const scoreColor = healthScore >= 75 ? 'text-green-500' : healthScore >= 50 ? 'text-yellow-500' : healthScore >= 30 ? 'text-orange-500' : 'text-red-500';
+  const scoreRingColor = healthScore >= 75 ? '#22c55e' : healthScore >= 50 ? '#eab308' : healthScore >= 30 ? '#f97316' : '#ef4444';
+  const scoreLabel = healthScore >= 75 ? '优秀' : healthScore >= 50 ? '良好' : healthScore >= 30 ? '一般' : '需改善';
+
+  const levelStyles = {
+    danger: { bg: 'bg-red-50', border: 'border-red-200', badge: 'bg-red-100 text-red-600', label: '紧急' },
+    warn: { bg: 'bg-orange-50', border: 'border-orange-200', badge: 'bg-orange-100 text-orange-600', label: '注意' },
+    info: { bg: 'bg-blue-50', border: 'border-blue-200', badge: 'bg-blue-100 text-blue-600', label: '建议' },
+    good: { bg: 'bg-green-50', border: 'border-green-200', badge: 'bg-green-100 text-green-600', label: '不错' },
+    great: { bg: 'bg-emerald-50', border: 'border-emerald-200', badge: 'bg-emerald-100 text-emerald-600', label: '优秀' },
+  };
+
+  if (analysis.totalExpense === 0 && analysis.totalIncome === 0) {
+    return (
+      <div className="text-center py-16 text-gray-400">
+        <p className="text-5xl mb-3">💡</p>
+        <p className="text-sm">暂无消费数据</p>
+        <p className="text-xs mt-1">记几笔账后，我会给你专属理财建议</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* Health Score Card */}
+      <div className="bg-white rounded-xl p-5 border border-gray-100 shadow-sm">
+        <div className="flex items-center gap-5">
+          <div className="relative w-24 h-24 flex-shrink-0">
+            <svg className="w-24 h-24 -rotate-90" viewBox="0 0 100 100">
+              <circle cx="50" cy="50" r="42" stroke="#f3f4f6" strokeWidth="8" fill="none" />
+              <circle cx="50" cy="50" r="42" stroke={scoreRingColor} strokeWidth="8" fill="none"
+                strokeDasharray={`${healthScore * 2.64} 264`} strokeLinecap="round" className="transition-all duration-1000" />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className={cn('text-2xl font-bold', scoreColor)}>{healthScore}</span>
+              <span className="text-[10px] text-gray-400">{scoreLabel}</span>
+            </div>
+          </div>
+          <div className="flex-1">
+            <h3 className="text-base font-semibold text-gray-800 mb-1">理财健康分</h3>
+            <p className="text-xs text-gray-400 mb-2">基于消费习惯综合评估</p>
+            <div className="space-y-1">
+              <div className="flex justify-between text-xs">
+                <span className="text-gray-500">储蓄率</span>
+                <span className={cn('font-medium', analysis.savingsRate >= 20 ? 'text-green-600' : 'text-orange-500')}>{analysis.savingsRate.toFixed(1)}%</span>
+              </div>
+              <div className="flex justify-between text-xs">
+                <span className="text-gray-500">日均消费</span>
+                <span className="font-medium text-gray-700">¥{formatMoney(analysis.avgDailyExpense)}</span>
+              </div>
+              {analysis.hasPrevData && (
+                <div className="flex justify-between text-xs">
+                  <span className="text-gray-500">环比变化</span>
+                  <span className={cn('font-medium', analysis.expenseChange <= 0 ? 'text-green-600' : 'text-red-500')}>
+                    {analysis.expenseChange > 0 ? '+' : ''}{analysis.expenseChange.toFixed(1)}%
+                  </span>
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Advice Cards */}
+      {advice.length > 0 && (
+        <div className="space-y-3">
+          <h3 className="text-sm font-medium text-gray-700 px-1">📋 个性化建议</h3>
+          {advice.map((item, i) => {
+            const style = levelStyles[item.level] || levelStyles.info;
+            return (
+              <div key={i} className={cn('rounded-xl p-4 border', style.bg, style.border)}>
+                <div className="flex items-start gap-3">
+                  <span className="text-2xl flex-shrink-0 mt-0.5">{item.icon}</span>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 mb-1">
+                      <span className={cn('text-[10px] px-1.5 py-0.5 rounded-full font-medium', style.badge)}>{style.label}</span>
+                      <span className="text-sm font-medium text-gray-800">{item.title}</span>
+                    </div>
+                    <p className="text-xs text-gray-600 leading-relaxed">{item.desc}</p>
+                    <div className="mt-2 flex items-start gap-1 bg-white/60 rounded-lg px-2.5 py-1.5">
+                      <span className="text-xs text-primary flex-shrink-0">💡</span>
+                      <p className="text-xs text-primary-700">{item.action}</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Spending Insights */}
+      <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
+        <h3 className="text-sm font-medium text-gray-700 mb-3">🧠 消费洞察</h3>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="bg-gray-50 rounded-lg p-3 text-center">
+            <p className="text-[10px] text-gray-400 mb-1">消费天数</p>
+            <p className="text-lg font-bold text-gray-700">{analysis.expenseDays}<span className="text-xs text-gray-400 font-normal">/{analysis.daysPassed}天</span></p>
+          </div>
+          <div className="bg-gray-50 rounded-lg p-3 text-center">
+            <p className="text-[10px] text-gray-400 mb-1">笔均消费</p>
+            <p className="text-lg font-bold text-gray-700">¥{formatMoney(analysis.expenseCount > 0 ? analysis.totalExpense / analysis.expenseCount : 0)}</p>
+          </div>
+          {analysis.weekendCount > 0 && (
+            <div className="bg-gray-50 rounded-lg p-3 text-center">
+              <p className="text-[10px] text-gray-400 mb-1">周末笔均</p>
+              <p className="text-lg font-bold text-gray-700">¥{formatMoney(analysis.weekendExpense / analysis.weekendCount)}</p>
+            </div>
+          )}
+          {analysis.weekdayCount > 0 && (
+            <div className="bg-gray-50 rounded-lg p-3 text-center">
+              <p className="text-[10px] text-gray-400 mb-1">工作日笔均</p>
+              <p className="text-lg font-bold text-gray-700">¥{formatMoney(analysis.weekdayExpense / analysis.weekdayCount)}</p>
+            </div>
+          )}
+          <div className="bg-gray-50 rounded-lg p-3 text-center">
+            <p className="text-[10px] text-gray-400 mb-1">消费波动</p>
+            <p className={cn('text-lg font-bold', analysis.cv < 1 ? 'text-green-600' : analysis.cv < 2 ? 'text-yellow-600' : 'text-red-500')}>
+              {analysis.cv < 1 ? '稳定' : analysis.cv < 2 ? '适中' : '较大'}
+            </p>
+          </div>
+          <div className="bg-gray-50 rounded-lg p-3 text-center">
+            <p className="text-[10px] text-gray-400 mb-1">预计月支出</p>
+            <p className={cn('text-lg font-bold', analysis.estimatedMonthExpense > analysis.totalIncome ? 'text-red-500' : 'text-gray-700')}>
+              ¥{formatMoney(analysis.estimatedMonthExpense)}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* Disclaimer */}
+      <p className="text-[10px] text-gray-300 text-center pb-4">建议仅供参考，不构成投资理财指导。理财有风险，决策需谨慎。</p>
+    </div>
+  );
+}
+
+// ============ SETTINGS ============
+function Settings({ onBack, onRefresh }) {
+  const [cats, setCats] = useState([]);
+  const [accs, setAccs] = useState([]);
+  const [tab, setTab] = useState('cat');
+  const [showAddCat, setShowAddCat] = useState(false);
+  const [showAddAcc, setShowAddAcc] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+  const [newCatIcon, setNewCatIcon] = useState('📦');
+  const [newCatType, setNewCatType] = useState('expense');
+  const [newAccName, setNewAccName] = useState('');
+  const [newAccIcon, setNewAccIcon] = useState('💰');
+
+  useEffect(() => { loadData(); }, []);
+
+  async function loadData() {
+    const c = await dbGetAll('categories');
+    setCats(c.sort((a, b) => a.sortOrder - b.sortOrder));
+    const a = await dbGetAll('accounts');
+    setAccs(a.sort((a, b) => a.sortOrder - b.sortOrder));
+  }
+
+  async function addCat() {
+    if (!newCatName.trim()) return;
+    const sameType = cats.filter(c => c.type === newCatType);
+    await dbAdd('categories', { id: generateId(), name: newCatName.trim(), icon: newCatIcon, type: newCatType, isDefault: false, sortOrder: sameType.length });
+    setNewCatName(''); setNewCatIcon('📦'); setShowAddCat(false);
+    loadData(); onRefresh();
+  }
+
+  async function delCat(id) {
+    if (!confirm('确定删除该分类？')) return;
+    await dbDelete('categories', id);
+    loadData(); onRefresh();
+  }
+
+  async function addAcc() {
+    if (!newAccName.trim()) return;
+    await dbAdd('accounts', { id: generateId(), name: newAccName.trim(), icon: newAccIcon, balance: 0, color: '#3b82f6', isDefault: false, sortOrder: accs.length });
+    setNewAccName(''); setNewAccIcon('💰'); setShowAddAcc(false);
+    loadData(); onRefresh();
+  }
+
+  async function delAcc(id) {
+    const txs = await dbGetAll('transactions');
+    if (txs.some(t => t.accountId === id)) { alert('该账户下有交易记录，无法删除'); return; }
+    if (!confirm('确定删除该账户？')) return;
+    await dbDelete('accounts', id);
+    loadData(); onRefresh();
+  }
+
+  async function clearAll() {
+    if (!confirm('⚠️ 确定清除所有数据吗？不可恢复！')) return;
+    if (!confirm('再次确认：删除所有记账记录！')) return;
+    const txs = await dbGetAll('transactions');
+    for (const t of txs) await dbDelete('transactions', t.id);
+    onRefresh();
+    alert('已清除所有数据');
+  }
+
+  async function exportCSV() {
+    const txs = await dbGetAll('transactions');
+    const cats = await dbGetAll('categories');
+    const accs = await dbGetAll('accounts');
+    const catMap = new Map(cats.map(c => [c.id, c]));
+    const accMap = new Map(accs.map(a => [a.id, a]));
+
+    if (txs.length === 0) { alert('暂无数据可导出'); return; }
+
+    const header = '日期,类型,分类,账户,金额,备注\n';
+    const rows = txs.sort((a, b) => a.date.localeCompare(b.date)).map(t => {
+      const cat = catMap.get(t.categoryId);
+      const acc = accMap.get(t.accountId);
+      return [
+        t.date,
+        t.type === 'expense' ? '支出' : '收入',
+        cat?.name || '未知',
+        acc?.name || '未知',
+        t.amount.toFixed(2),
+        '"' + (t.note || '').replace(/"/g, '""') + '"'
+      ].join(',');
+    }).join('\n');
+
+    const BOM = '\uFEFF';
+    const blob = new Blob([BOM + header + rows], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `记账本_${getCurrentMonth()}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  const expCats = cats.filter(c => c.type === 'expense');
+  const incCats = cats.filter(c => c.type === 'income');
+
+  return (
+    <div className="min-h-screen bg-gray-50">
+      <div className="sticky top-0 bg-white z-10 border-b border-gray-100 flex items-center px-4 py-3">
+        <button onClick={onBack} className="text-sm text-primary">← 返回</button>
+        <span className="flex-1 text-center font-medium">设置</span>
+        <span className="w-10" />
+      </div>
+
+      <div className="bg-white border-b border-gray-100">
+        <div className="flex">
+          {[['cat', '分类管理'], ['acc', '账户管理'], ['about', '关于']].map(([k, l]) => (
+            <button key={k} onClick={() => setTab(k)}
+              className={cn('flex-1 py-2.5 text-sm text-center relative', tab === k ? 'font-medium' : 'text-gray-400')}>
+              {l}
+              {tab === k && <div className="absolute bottom-0 left-1/3 right-1/3 h-0.5 rounded-full bg-primary" />}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="p-4 space-y-4">
+        {tab === 'cat' && <>
+          <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-medium text-gray-700">支出分类</h3>
+              <button onClick={() => { setNewCatType('expense'); setShowAddCat(true); }} className="text-xs px-2 py-1 rounded-md border border-primary text-primary">+ 添加</button>
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              {expCats.map(c => (
+                <div key={c.id} className="flex flex-col items-center gap-1 py-2 relative group">
+                  <span className="text-xl">{c.icon}</span>
+                  <span className="text-xs text-gray-600">{c.name}</span>
+                  {!c.isDefault && <button onClick={() => delCat(c.id)} className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white rounded-full text-[10px] flex items-center justify-center opacity-0 group-hover:opacity-100">×</button>}
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-medium text-gray-700">收入分类</h3>
+              <button onClick={() => { setNewCatType('income'); setShowAddCat(true); }} className="text-xs px-2 py-1 rounded-md border border-primary text-primary">+ 添加</button>
+            </div>
+            <div className="grid grid-cols-4 gap-2">
+              {incCats.map(c => (
+                <div key={c.id} className="flex flex-col items-center gap-1 py-2 relative group">
+                  <span className="text-xl">{c.icon}</span>
+                  <span className="text-xs text-gray-600">{c.name}</span>
+                  {!c.isDefault && <button onClick={() => delCat(c.id)} className="absolute -top-1 -right-1 w-4 h-4 bg-red-500 text-white rounded-full text-[10px] flex items-center justify-center opacity-0 group-hover:opacity-100">×</button>}
+                </div>
+              ))}
+            </div>
+          </div>
+        </>}
+
+        {tab === 'acc' && (
+          <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm">
+            <div className="flex items-center justify-between mb-3">
+              <h3 className="text-sm font-medium text-gray-700">账户列表</h3>
+              <button onClick={() => setShowAddAcc(true)} className="text-xs px-2 py-1 rounded-md border border-primary text-primary">+ 添加</button>
+            </div>
+            <div className="space-y-1">
+              {accs.map(a => (
+                <div key={a.id} className="flex items-center gap-3 py-2.5 px-3 rounded-lg hover:bg-gray-50 group">
+                  <span className="text-xl">{a.icon}</span>
+                  <span className="text-sm flex-1">{a.name}</span>
+                  {!a.isDefault && <button onClick={() => delAcc(a.id)} className="text-xs text-red-400 opacity-0 group-hover:opacity-100">删除</button>}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {tab === 'about' && (
+          <div className="bg-white rounded-xl p-4 border border-gray-100 shadow-sm space-y-4">
+            <div className="text-center py-4">
+              <p className="text-4xl mb-2">💰</p>
+              <h2 className="text-lg font-bold">记账本</h2>
+              <p className="text-xs text-gray-400 mt-1">v2.3.0 · PWA智能记账应用</p>
+            </div>
+            <div className="space-y-1.5 text-sm text-gray-600">
+              <p>✅ 收支记录与分类管理</p>
+              <p>✅ 多账户支持（现金/微信/支付宝/银行卡）</p>
+              <p>✅ 月度统计与趋势分析</p>
+              <p>✅ 语音识别记账（🎤 说话即记）</p>
+              <p>✅ 截图自动记账（📸 粘贴即记）</p>
+              <p>✅ 悬浮窗快捷记账（⚡ 点击悬浮球展开浮动面板，实时记录消费）</p>
+              <p>✅ 支付提醒识别（🔔 自动检测支付通知）</p>
+              <p>✅ 搜索筛选（🔍 搜索备注/分类/金额）</p>
+              <p>✅ 左滑删除（← 左滑记录删除）</p>
+              <p>✅ 数据导出（📊 导出CSV文件）</p>
+              <p>✅ 理财建议（💡 基于消费习惯的个性化理财建议）</p>
+              <p>✅ 移动端友好界面</p>
+              <p>🔜 数据云同步（Supabase）</p>
+              <p>🔜 预算管理与超支提醒</p>
+            </div>
+            <div className="mt-3 p-3 bg-blue-50 rounded-lg text-xs text-blue-600 space-y-1">
+              <p className="font-medium">🎤 语音记账使用说明</p>
+              <p>点击麦克风按钮开始说话，支持如：</p>
+              <p>· "午饭花了35块"</p>
+              <p>· "打车20元"</p>
+              <p>· "工资到账8000"</p>
+              <p>· "买衣服299"</p>
+              <p>系统自动识别金额、分类和类型</p>
+              <p className="text-blue-400">※ 需使用Chrome浏览器并允许麦克风权限</p>
+            </div>
+            <div className="mt-2 p-3 bg-purple-50 rounded-lg text-xs text-purple-600 space-y-1">
+              <p className="font-medium">📸 截图记账使用说明</p>
+              <p>三种方式快速截图记账：</p>
+              <p>· <b>Ctrl+V 粘贴</b>：截图后直接粘贴，自动跳到记一笔</p>
+              <p>· <b>📷 添加按钮</b>：记账时点击添加凭证截图</p>
+              <p>· <b>相册选择</b>：从手机相册选取支付截图</p>
+              <p>截图会压缩保存为凭证，点击📸可查看大图</p>
+            </div>
+            <div className="mt-2 p-3 bg-orange-50 rounded-lg text-xs text-orange-600 space-y-1">
+              <p className="font-medium">⚡ 悬浮窗快捷记账 & 支付提醒</p>
+              <p>屏幕边缘悬浮球，可拖拽吸附左右侧：</p>
+              <p>· <b>点击悬浮球</b>：展开悬浮窗快捷记账面板</p>
+              <p>· <b>悬浮窗</b>：输入金额+选分类+保存，3秒记完一笔</p>
+              <p>· <b>常用分类</b>：自动按使用频率排序，越常用越靠前</p>
+              <p>· <b>今日实时</b>：顶部显示今日消费总额和笔数</p>
+              <p>· <b>今日明细</b>：底部展示今日消费流水</p>
+              <p>· <b>粘贴支付通知</b>：自动识别弹出确认</p>
+              <p>· <b>回到页面时</b>：自动检测剪贴板支付信息</p>
+              <p>支持识别：支付宝/微信支付/银行短信</p>
+            </div>
+            <div className="pt-4 border-t border-gray-100 space-y-3">
+              <button onClick={exportCSV} className="w-full py-2.5 text-sm text-primary rounded-lg border border-primary/30 hover:bg-primary-50 transition-colors flex items-center justify-center gap-2">
+                📊 导出数据为CSV
+              </button>
+              <button onClick={clearAll} className="w-full py-2.5 text-sm text-red-500 rounded-lg border border-red-200 hover:bg-red-50 transition-colors">清除所有数据</button>
+            </div>
+            <div className="pt-3">
+              <div className="p-3 bg-indigo-50 rounded-lg text-xs text-indigo-600 space-y-1">
+                <p className="font-medium">📲 安装为APP</p>
+                <p>· <b>Android</b>：Chrome菜单 → 添加到主屏幕</p>
+                <p>· <b>iPhone</b>：Safari分享 → 添加到主屏幕</p>
+                <p>安装后可离线使用，像原生APP一样运行</p>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Add Category Modal */}
+      {showAddCat && (
+        <div className="fixed inset-0 modal-backdrop z-50 flex items-end justify-center fade-in" onClick={e => e.target === e.currentTarget && setShowAddCat(false)}>
+          <div className="bg-white rounded-t-2xl w-full max-w-lg p-4 space-y-3 slide-up">
+            <div className="flex items-center justify-between">
+              <button onClick={() => setShowAddCat(false)} className="text-gray-500 text-sm">取消</button>
+              <span className="font-medium">添加分类</span>
+              <button onClick={addCat} className="text-sm font-medium text-primary">保存</button>
+            </div>
+            <div className="flex items-center gap-3">
+              <input value={newCatIcon} onChange={e => setNewCatIcon(e.target.value)} className="w-14 text-center text-2xl bg-gray-50 rounded-lg py-2 border border-gray-200" />
+              <input value={newCatName} onChange={e => setNewCatName(e.target.value)} placeholder="分类名称" className="flex-1 bg-gray-50 rounded-lg px-3 py-2.5 border border-gray-200 outline-none" autoFocus />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Add Account Modal */}
+      {showAddAcc && (
+        <div className="fixed inset-0 modal-backdrop z-50 flex items-end justify-center fade-in" onClick={e => e.target === e.currentTarget && setShowAddAcc(false)}>
+          <div className="bg-white rounded-t-2xl w-full max-w-lg p-4 space-y-3 slide-up">
+            <div className="flex items-center justify-between">
+              <button onClick={() => setShowAddAcc(false)} className="text-gray-500 text-sm">取消</button>
+              <span className="font-medium">添加账户</span>
+              <button onClick={addAcc} className="text-sm font-medium text-primary">保存</button>
+            </div>
+            <div className="flex items-center gap-3">
+              <input value={newAccIcon} onChange={e => setNewAccIcon(e.target.value)} className="w-14 text-center text-2xl bg-gray-50 rounded-lg py-2 border border-gray-200" />
+              <input value={newAccName} onChange={e => setNewAccName(e.target.value)} placeholder="账户名称" className="flex-1 bg-gray-50 rounded-lg px-3 py-2.5 border border-gray-200 outline-none" autoFocus />
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ============ MAIN APP ============
+function App() {
+  const [tab, setTab] = useState('home');
+  const [showAdd, setShowAdd] = useState(false);
+  const [editTx, setEditTx] = useState(null);
+  const [transactions, setTransactions] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [accounts, setAccounts] = useState([]);
+  const [month, setMonth] = useState(getCurrentMonth());
+  const [ready, setReady] = useState(false);
+  const [pendingScreenshot, setPendingScreenshot] = useState(null);
+  const [previewImage, setPreviewImage] = useState(null);
+  const [paymentAlert, setPaymentAlert] = useState(null);
+  const [alertCount, setAlertCount] = useState(0);
+
+  useEffect(() => { initDB().then(() => { setReady(true); loadAll(); }); }, []);
+
+  // Global paste listener for screenshots AND payment text
+  useEffect(() => {
+    async function handlePaste(e) {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      // Check for image first
+      for (const item of items) {
+        if (item.type.startsWith('image/')) {
+          e.preventDefault();
+          const file = item.getAsFile();
+          if (file) {
+            const compressed = await compressImage(file);
+            setPendingScreenshot(compressed);
+            setEditTx(null);
+            setShowAdd(true);
+          }
+          return;
+        }
+      }
+      // Check for payment text
+      const text = e.clipboardData?.getData('text/plain');
+      if (text) {
+        const parsed = parsePaymentNotification(text);
+        if (parsed) {
+          e.preventDefault();
+          setPaymentAlert(parsed);
+          setAlertCount(c => c + 1);
+        }
+      }
+    }
+    document.addEventListener('paste', handlePaste);
+    return () => document.removeEventListener('paste', handlePaste);
+  }, []);
+
+  // Clipboard read on focus (check for new payment notifications)
+  useEffect(() => {
+    async function checkClipboard() {
+      try {
+        if (navigator.clipboard && navigator.clipboard.readText) {
+          const text = await navigator.clipboard.readText();
+          if (text && text !== window.__lastClipboardText) {
+            window.__lastClipboardText = text;
+            const parsed = parsePaymentNotification(text);
+            if (parsed) {
+              setPaymentAlert(parsed);
+              setAlertCount(c => c + 1);
+            }
+          }
+        }
+      } catch (e) { /* clipboard permission denied, that's ok */ }
+    }
+    function onFocus() { checkClipboard(); }
+    window.addEventListener('focus', onFocus);
+    // Also check periodically (every 30s) while app is open
+    const interval = setInterval(checkClipboard, 30000);
+    return () => { window.removeEventListener('focus', onFocus); clearInterval(interval); };
+  }, []);
+
+  async function loadAll() {
+    try {
+      const results = await dbGetAllStores();
+      setTransactions(results.transactions.sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || '').localeCompare(a.createdAt || '')));
+      setCategories(results.categories);
+      setAccounts(results.accounts);
+    } catch (e) {
+      // Fallback to individual queries
+      const [txs, cats, accs] = await Promise.all([dbGetAll('transactions'), dbGetAll('categories'), dbGetAll('accounts')]);
+      setTransactions(txs.sort((a, b) => b.date.localeCompare(a.date) || (b.createdAt || '').localeCompare(a.createdAt || '')));
+      setCategories(cats);
+      setAccounts(accs);
+    }
+  }
+
+  async function deleteTransaction(id) {
+    await dbDelete('transactions', id);
+    loadAll();
+  }
+
+  const monthTx = useMemo(() => {
+    const { start, end } = getMonthRange(month);
+    return transactions.filter(t => t.date >= start && t.date <= end);
+  }, [transactions, month]);
+
+  const monthExp = useMemo(() => monthTx.filter(t => t.type === 'expense').reduce((s, t) => s + t.amount, 0), [monthTx]);
+  const monthInc = useMemo(() => monthTx.filter(t => t.type === 'income').reduce((s, t) => s + t.amount, 0), [monthTx]);
+
+  function prevMonth() {
+    const [y, m] = month.split('-').map(Number);
+    setMonth(m === 1 ? `${y-1}-12` : `${y}-${String(m-1).padStart(2,'0')}`);
+  }
+  function nextMonth() {
+    const [y, m] = month.split('-').map(Number);
+    setMonth(m === 12 ? `${y+1}-01` : `${y}-${String(m+1).padStart(2,'0')}`);
+  }
+
+  if (!ready) return (
+    <div className="min-h-screen flex items-center justify-center bg-gray-50">
+      <div className="text-center"><p className="text-4xl mb-3">💰</p><p className="text-sm text-gray-400">加载中...</p></div>
+    </div>
+  );
+
+  if (tab === 'settings') return <Settings onBack={() => setTab('home')} onRefresh={loadAll} />;
+
+  return (
+    <div className="min-h-screen bg-gray-50 max-w-lg mx-auto no-select">
+      {/* Header */}
+      <div className="sticky top-0 z-20 bg-white/90 backdrop-blur-lg border-b border-gray-100 safe-top">
+        <div className="px-4 pt-3 pb-2">
+          <div className="flex items-center justify-center gap-5 mb-3">
+            <button onClick={prevMonth} className="text-gray-400 text-lg w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 press-scale">‹</button>
+            <span className="text-sm font-medium min-w-[100px] text-center">{month.split('-')[0]}年{parseInt(month.split('-')[1])}月</span>
+            <button onClick={nextMonth} className="text-gray-400 text-lg w-8 h-8 flex items-center justify-center rounded-full hover:bg-gray-100 press-scale">›</button>
+          </div>
+          <div className="flex items-center justify-between">
+            <div className="text-center flex-1">
+              <p className="text-[10px] text-gray-400 uppercase tracking-wider">支出</p>
+              <p className="text-sm font-bold text-red-500 mt-0.5">¥{formatMoney(monthExp)}</p>
+            </div>
+            <div className="w-px h-6 bg-gray-200" />
+            <div className="text-center flex-1">
+              <p className="text-[10px] text-gray-400 uppercase tracking-wider">收入</p>
+              <p className="text-sm font-bold text-green-500 mt-0.5">¥{formatMoney(monthInc)}</p>
+            </div>
+            <div className="w-px h-6 bg-gray-200" />
+            <div className="text-center flex-1">
+              <p className="text-[10px] text-gray-400 uppercase tracking-wider">结余</p>
+              <p className={cn('text-sm font-bold mt-0.5', monthInc - monthExp >= 0 ? 'text-green-600' : 'text-red-500')}>¥{formatMoney(monthInc - monthExp)}</p>
+            </div>
+          </div>
+        </div>
+        <div className="flex">
+          {[['home', '明细'], ['stats', '统计'], ['finance', '理财']].map(([k, l]) => (
+            <button key={k} onClick={() => setTab(k)}
+              className={cn('flex-1 py-2 text-sm text-center relative press-scale', tab === k ? 'font-medium' : 'text-gray-400')}>
+              {l}
+              {tab === k && <div className="absolute bottom-0 left-1/3 right-1/3 h-0.5 rounded-full bg-primary" />}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Content */}
+      <div className="p-4 tab-enter" key={tab}>
+        {tab === 'home' && <TransactionList transactions={monthTx} categories={categories} accounts={accounts} onEdit={t => { setEditTx(t); setShowAdd(true); setPendingScreenshot(null); }} onDelete={deleteTransaction} onPreviewScreenshot={(src) => setPreviewImage(src)} />}
+        {tab === 'stats' && <Statistics transactions={transactions} categories={categories} month={month} />}
+        {tab === 'finance' && <FinancialAdvisor transactions={transactions} categories={categories} accounts={accounts} month={month} />}
+      </div>
+
+      {/* FAB */}
+      <button onClick={() => { setEditTx(null); setShowAdd(true); setPendingScreenshot(null); }}
+        className="fixed bottom-24 left-1/2 -translate-x-1/2 z-30 w-14 h-14 rounded-full shadow-lg shadow-primary/30 flex items-center justify-center text-white text-2xl press-scale transition-all bg-primary hover:bg-primary-700">
+        +
+      </button>
+
+      {/* Floating Ball */}
+      <FloatingQuickEntry
+        categories={categories}
+        accounts={accounts}
+        transactions={transactions}
+        onSave={loadAll}
+        hasNotification={!!paymentAlert}
+        notificationCount={alertCount}
+        onNotificationClick={() => {}}
+      />
+
+      {/* Bottom Nav - Safe Area Adapted */}
+      <div className="fixed bottom-0 left-0 right-0 bg-white/95 backdrop-blur-md border-t border-gray-100 z-20 safe-bottom">
+        <div className="flex max-w-lg mx-auto">
+          {[['home', '明细', '📋'], ['stats', '统计', '📊'], ['finance', '理财', '💡'], ['settings', '设置', '⚙️']].map(([k, l, ic]) => (
+            <button key={k} onClick={() => setTab(k)}
+              className={cn('flex-1 py-2 flex flex-col items-center gap-0.5 transition-colors press-scale', tab === k ? 'text-primary' : 'text-gray-400')}>
+              <span className="text-lg">{ic}</span>
+              <span className="text-[10px]">{l}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Add Modal */}
+      {showAdd && <AddTransaction onClose={() => { setShowAdd(false); setEditTx(null); setPendingScreenshot(null); }} onSaved={loadAll} editTx={editTx} initialScreenshot={pendingScreenshot} />}
+
+      {/* Quick Confirm for Payment Alert */}
+      {paymentAlert && (
+        <QuickConfirmDialog
+          data={paymentAlert}
+          categories={categories}
+          onConfirm={async (txData) => {
+            const now = new Date().toISOString();
+            await dbAdd('transactions', { id: generateId(), ...txData, createdAt: now, updatedAt: now });
+            setPaymentAlert(null);
+            setAlertCount(0);
+            loadAll();
+          }}
+          onEdit={() => {
+            // Open full edit with pre-filled data
+            setEditTx(null);
+            setPendingScreenshot(null);
+            setShowAdd(true);
+            // We need to pass the parsed data to AddTransaction
+            // For simplicity, close the quick confirm and let user fill manually
+            setPaymentAlert(null);
+          }}
+          onDismiss={() => {
+            setPaymentAlert(null);
+            setAlertCount(0);
+          }}
+        />
+      )}
+
+      {/* Screenshot Preview */}
+      {previewImage && <ScreenshotPreview src={previewImage} onClose={() => setPreviewImage(null)} />}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
